@@ -127,11 +127,75 @@ Copy `rustflix.env.example` to `rustflix.env` and change it there. Keep the data
 
 ## 📱 Old and New Devices
 
-| Device | How it goes |
+Rustflix opens in any browser from about 2016 on: Safari 10, Chrome 49, Edge 16, Firefox 36 or anything newer. That is a lot of devices, so here they are by name.
+
+> It is in use on a Windows PC and tuned for the iPad 4. The others have a new enough browser, but not every one has been tried yet. [Tell me how yours does](https://github.com/T4fs/rustflix/issues/new).
+
+### 🍎 Apple
+
+| Device | Models |
 |---|---|
-| **iPad 4 from 2012** (iOS 10.3.3) | The first old device Rustflix is tuned for |
-| **Computers, phones and tablets with a current browser** | Open the address and watch. HLS streams need Safari, or a current Chrome or Edge |
-| **More old and new devices** | Planned. [Tell me which one you have](https://github.com/T4fs/rustflix/issues/new) |
+| **iPhone** | 5, 5c, 5s, 6, 6 Plus, 6s, 6s Plus, SE (1st, 2nd and 3rd generation), 7, 7 Plus, 8, 8 Plus, X, XR, XS, XS Max, 11, 11 Pro, 11 Pro Max, 12 mini, 12, 12 Pro, 12 Pro Max, 13 mini, 13, 13 Pro, 13 Pro Max, 14, 14 Plus, 14 Pro, 14 Pro Max, 15, 15 Plus, 15 Pro, 15 Pro Max, 16e, 16, 16 Plus, 16 Pro, 16 Pro Max, 17e, 17, Air, 17 Pro, 17 Pro Max, 18 Pro, 18 Pro Max, Duo |
+| **iPad** | iPad 4 (the one Rustflix is tuned for), 5th, 6th, 7th, 8th, 9th and 10th generation, iPad (A16) |
+| **iPad mini** | mini 2, mini 3, mini 4, 5th and 6th generation, mini (A17 Pro), mini (A20 Pro) |
+| **iPad Air** | Air, Air 2, 3rd, 4th and 5th generation, 11-inch and 13-inch with M2, M3 or M4 |
+| **iPad Pro** | 9.7-inch, 10.5-inch, 12.9-inch (1st to 6th generation), 11-inch (1st to 4th generation), 11-inch and 13-inch with M4 or M5 |
+| **iPod touch** | 6th and 7th generation |
+| **Mac** | iMac and MacBook from late 2009, MacBook Pro, Mac mini and Mac Pro from mid 2010, MacBook Air from late 2010, iMac Pro, Mac Studio, and every later Mac |
+| **Vision** | Apple Vision Pro |
+
+### 🤖 Android
+
+Every phone and tablet with **Android 5 or later**. Update Chrome first, to the newest version your device can get.
+
+| Brand | Models |
+|---|---|
+| **Samsung** | Galaxy S4 and every later S, Note 3 and every later Note, every Z Fold and Z Flip, the A, M and F series, Tab S, Tab A and Tab Active |
+| **Google** | Every Pixel, Pixel Fold and Pixel Tablet, Nexus 4, 5, 5X, 6, 6P, 7, 9 and 10 |
+| **Xiaomi** | Xiaomi, Redmi and POCO |
+| **OnePlus, OPPO, realme, vivo** | Every OnePlus, and the others with Android 5 or later |
+| **Motorola, Lenovo** | Every Moto G, Moto E and Moto X, Edge, Razr with Android, Lenovo Tab and Yoga Tab |
+| **Sony** | Xperia Z and every later Xperia |
+| **Huawei, HONOR** | Phones and tablets with Android 5 or later |
+| **Nothing, Fairphone** | Every Nothing Phone, Fairphone 2 and later |
+| **ASUS** | ZenFone 2 and later, every ROG Phone |
+| **Nokia, HMD** | Every Android phone from 2017 on |
+| **LG, HTC** | LG G2 and later, V10 and later, HTC One (M7) and later |
+| **BlackBerry** | Priv, DTEK50, DTEK60, KEYone, Motion, KEY2 |
+| **Amazon** | Fire tablets from 2015 on, in the Silk browser |
+| **More brands** | TECNO, Infinix, itel, TCL, Alcatel, ZTE, nubia, Symphony, Walton, Micromax, Doogee, Ulefone, Blackview and others with Android 5 or later |
+
+### 💻 Computers
+
+| Device | Models |
+|---|---|
+| **Windows** | Every PC, laptop and tablet with Windows 10 or 11, Surface included |
+| **Linux** | Every PC with a current Chrome or Edge |
+| **Chromebook** | Every model that still gets updates |
+| **Steam Deck** | In desktop mode, with Chrome or Edge |
+
+Chrome 142 or newer, a current Edge, and Safari play everything. Firefox opens every page and plays MP4 files, but not converted videos or HLS streams.
+
+### 📺 TVs, consoles and headsets
+
+| Device | Models |
+|---|---|
+| **Samsung TV** | Every Tizen TV from 2018 on: QLED, Neo QLED, OLED, Crystal UHD, The Frame, The Serif |
+| **LG TV** | Every webOS TV from 2018 on: UHD, NanoCell, QNED, and OLED from B8, C8, E8, G8 and W8 up to today's models |
+| **Fire TV** | Fire TV, Fire TV Stick, Fire TV Cube and TVs with Fire TV built in, in the Silk browser |
+| **Echo Show** | In the Silk browser |
+| **Xbox** | Xbox One, One S, One X, Series S and Series X, in Microsoft Edge |
+| **Meta Quest** | Quest 2, Quest Pro, Quest 3 and Quest 3S |
+
+### 🕰️ Not yet
+
+| Device | Why |
+|---|---|
+| **iPhone 4s and older, iPad 1, 2 and 3, the first iPad mini, iPod touch 5 and older** | They stop at iOS 9 or earlier |
+| **Samsung and LG TVs from 2017 and older** | Their built-in browser is too old |
+| **Apple TV, Apple Watch, Chromecast, Nintendo Switch** | They have no normal web browser |
+
+More old and new devices are planned.
 
 ---
 
