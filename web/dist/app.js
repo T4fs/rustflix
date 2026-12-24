@@ -1,0 +1,2578 @@
+(function () {
+'use strict';
+
+/* 00-core.js */
+/* Core helpers: requests, elements, storage, routing. Plain ES5, no polyfills needed on iOS 10. */
+var RF = { pages: {}, settings: null };
+
+RF.icons = {
+  search: 'M10 3a7 7 0 1 0 4.3 12.5l5 5 1.7-1.7-5-5A7 7 0 0 0 10 3zm0 2.4a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 0 1 0-9.2z',
+  gear: 'M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4L10.6 6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.6 7.6 0 0 0 0 2l-2.1 1.600 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
+  play: 'M6 4l14 8-14 8z',
+  plus: 'M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z',
+  check: 'M9.5 18.5L3 12l2.2-2.2 4.3 4.3 9.3-9.3L21 7z',
+  left: 'M15.5 3.5L18 6l-6 6 6 6-2.5 2.5L7 12z',
+  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z'
+};
+
+/* Drawn as outlines, for the dock. */
+RF.outlines = {
+  home: 'M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
+  tv: 'M3.5 8h17v11h-17zM8 3.5L12 8l4-4.5',
+  spark: 'M12 3.5l2.4 6.1 6.1 2.4-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4z',
+  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z'
+};
+
+RF.icon = function (name) {
+  var ns = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(ns, 'svg');
+  var path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', RF.icons[name] || RF.outlines[name]);
+  if (RF.outlines[name]) { svg.setAttribute('class', 'line'); }
+  svg.appendChild(path);
+  return svg;
+};
+
+/* el('div.card', {title: 'x', onclick: fn}, [children or text]). Text is always inserted as text, never as HTML. */
+RF.el = function (spec, attrs, children) {
+  var parts = spec.split('.');
+  var node = document.createElement(parts[0]);
+  var key, i;
+  if (parts.length > 1) { node.className = parts.slice(1).join(' '); }
+  for (key in attrs) {
+    if (Object.prototype.hasOwnProperty.call(attrs, key) && attrs[key] !== null && attrs[key] !== undefined) {
+      if (key.indexOf('on') === 0) {
+        node[key] = attrs[key];
+      } else if (key === 'value' || key === 'checked' || key === 'disabled') {
+        node[key] = attrs[key];
+      } else {
+        node.setAttribute(key, attrs[key]);
+      }
+    }
+  }
+  if (children !== undefined && children !== null) {
+    if (Object.prototype.toString.call(children) !== '[object Array]') { children = [children]; }
+    for (i = 0; i < children.length; i++) {
+      if (children[i] !== null && children[i] !== undefined && children[i] !== '') {
+        node.appendChild(typeof children[i] === 'object' ? children[i] : document.createTextNode(String(children[i])));
+      }
+    }
+  }
+  return node;
+};
+
+RF.clear = function (node) {
+  while (node.firstChild) { node.removeChild(node.firstChild); }
+  return node;
+};
+
+RF.query = function (params) {
+  var out = [], key;
+  for (key in params) {
+    if (Object.prototype.hasOwnProperty.call(params, key) && params[key] !== undefined && params[key] !== null && params[key] !== '') {
+      out.push(encodeURIComponent(key) + '=' + encodeURIComponent(params[key]));
+    }
+  }
+  return out.length ? '?' + out.join('&') : '';
+};
+
+/* done(error, data): error is null or {code, message}. Returns the request, so it can be aborted. */
+RF.request = function (method, url, body, done) {
+  var xhr = new XMLHttpRequest();
+  var finished = false;
+  function finish(error, data) {
+    if (finished) { return; }
+    finished = true;
+    if (done) { done(error, data); }
+  }
+  xhr.open(method, url, true);
+  xhr.timeout = 90000;
+  if (body) { xhr.setRequestHeader('Content-Type', 'application/json'); }
+  xhr.onload = function () {
+    var data = null;
+    if (xhr.responseText) {
+      try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+    }
+    if (xhr.status >= 200 && xhr.status < 300) {
+      finish(null, data);
+    } else {
+      finish({ code: (data && data.error) || 'http', message: (data && data.message) || ('The server answered with error ' + xhr.status) });
+    }
+  };
+  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix on the PC cannot be reached. Is it still running?' }); };
+  xhr.ontimeout = function () { finish({ code: 'timeout', message: 'This took too long. Try again.' }); };
+  xhr.onabort = function () { finished = true; };
+  xhr.send(body ? JSON.stringify(body) : null);
+  return xhr;
+};
+
+RF.get = function (url, params, done) { return RF.request('GET', url + RF.query(params || {}), null, done); };
+RF.post = function (url, body, done) { return RF.request('POST', url, body || {}, done); };
+
+/* Private browsing on iOS 10 throws on every write to localStorage. */
+RF.store = {
+  memory: {},
+  get: function (key) {
+    try { return localStorage.getItem(key) || RF.store.memory[key] || ''; } catch (e) { return RF.store.memory[key] || ''; }
+  },
+  set: function (key, value) {
+    RF.store.memory[key] = value;
+    try { localStorage.setItem(key, value); } catch (e) { /* memory copy is enough */ }
+  }
+};
+
+/* Tells the server which device is watching, so switching streams stops the old transcode. */
+RF.client = (function () {
+  var id = RF.store.get('rf-client');
+  if (!id) {
+    id = 'd' + Math.random().toString(36).slice(2, 12) + new Date().getTime().toString(36);
+    RF.store.set('rf-client', id);
+  }
+  return id;
+}());
+
+RF.toast = function (text) {
+  var box = document.getElementById('toast');
+  RF.clear(box).appendChild(document.createTextNode(text));
+  box.className = 'toast on';
+  clearTimeout(RF.toastTimer);
+  RF.toastTimer = setTimeout(function () { box.className = 'toast'; }, 3200);
+};
+
+RF.time = function (seconds) {
+  var s = Math.max(0, Math.floor(seconds || 0));
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  var two = function (n) { return n < 10 ? '0' + n : String(n); };
+  return (h ? h + ':' + two(m) : String(m)) + ':' + two(s % 60);
+};
+
+RF.typeName = function (type) {
+  return type === 'movie' ? 'Movie' : type === 'anime' ? 'Anime' : 'TV';
+};
+
+RF.watchPath = function (source, item) {
+  return '/watch/' + encodeURIComponent(source) + '/' + encodeURIComponent(item);
+};
+
+/* ---- routing: real paths with pushState, so Back works ---- */
+
+RF.parsePath = function () {
+  var parts = location.pathname.split('/').slice(1);
+  var params = {}, pairs = location.search.slice(1).split('&'), i, kv;
+  for (i = 0; i < pairs.length; i++) {
+    kv = pairs[i].split('=');
+    if (kv[0]) { params[decodeURIComponent(kv[0])] = decodeURIComponent((kv[1] || '').replace(/\+/g, ' ')); }
+  }
+  for (i = 0; i < parts.length; i++) {
+    try { parts[i] = decodeURIComponent(parts[i]); } catch (e) { /* keep as typed */ }
+  }
+  return { name: parts[0] || 'home', parts: parts, params: params };
+};
+
+RF.leave = null;
+
+RF.render = function () {
+  var route = RF.parsePath();
+  var page = RF.pages[route.name] || RF.pages.home;
+  var root = document.getElementById('page');
+  if (RF.leave) { RF.leave(); RF.leave = null; }
+  /* Late answers of the previous page compare this number and stop. */
+  RF.visit = (RF.visit || 0) + 1;
+  RF.clear(root);
+  root.className = 'page';
+  document.title = 'Rustflix';
+  RF.light('');
+  RF.nav(route);
+  window.scrollTo(0, 0);
+  page(root, route);
+};
+
+/* Wraps a callback so it only runs while the page that asked is still open. */
+RF.live = function (fn) {
+  var visit = RF.visit;
+  return function () {
+    if (visit === RF.visit) { fn.apply(null, arguments); }
+  };
+};
+
+RF.go = function (path, replace) {
+  if (replace) { history.replaceState(null, '', path); } else { history.pushState(null, '', path); }
+  RF.render();
+};
+
+RF.link = function (spec, path, attrs, children) {
+  var a = RF.el(spec, attrs || {}, children);
+  a.setAttribute('href', path);
+  a.onclick = function (e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) { return true; }
+    e.preventDefault();
+    RF.go(path);
+    return false;
+  };
+  return a;
+};
+
+/* 05-light.js */
+/* The light in the room: a page glows in the colours of the title it shows, and the controls take on that colour. */
+
+/* The same picture in another width. The server knows 64 (a blurred wash of colour), 160, 360, 480, 640 and 1280. */
+RF.sized = function (url, width) {
+  if (!url) { return ''; }
+  if (/[?&]w=\d+/.test(url)) { return url.replace(/([?&]w=)\d+/, '$1' + width); }
+  return url + (url.indexOf('?') < 0 ? '?' : '&') + 'w=' + width;
+};
+
+/* The strongest hue of a picture (0-360), or null when it is close to black and white. */
+RF.hueOf = function (img) {
+  var size = 16, bins = [], sum = 0, best = 0, canvas = document.createElement('canvas'), i, px, max, min, hue;
+  canvas.width = size;
+  canvas.height = size;
+  try {
+    px = canvas.getContext('2d');
+    px.drawImage(img, 0, 0, size, size);
+    px = px.getImageData(0, 0, size, size).data;
+  } catch (e) {
+    return null;
+  }
+  for (i = 0; i < 24; i++) { bins.push(0); }
+  for (i = 0; i < px.length; i += 4) {
+    max = Math.max(px[i], px[i + 1], px[i + 2]);
+    min = Math.min(px[i], px[i + 1], px[i + 2]);
+    if (max === min) { continue; }
+    if (max === px[i]) { hue = ((px[i + 1] - px[i + 2]) / (max - min) + 6) % 6; }
+    else if (max === px[i + 1]) { hue = (px[i + 2] - px[i]) / (max - min) + 2; }
+    else { hue = (px[i] - px[i + 1]) / (max - min) + 4; }
+    bins[Math.floor(hue * 4) % 24] += (max - min) * (max - min);
+    sum += (max - min) / 255;
+  }
+  if (sum / (size * size) < 0.06) { return null; }
+  /* Skin and wood would turn half of all covers orange, so the other colours get a head start. */
+  bins[1] *= 0.3;
+  bins[2] *= 0.3;
+  for (i = 1; i < 24; i++) { if (bins[i] > bins[best]) { best = i; } }
+  /* What is still orange becomes gold, and tomato becomes rose. */
+  return best === 0 ? 350 : best < 3 ? 46 : best * 15 + 7.5;
+};
+
+/* A bright, clear tone of a hue as "r, g, b", always light enough to read on black. */
+RF.tone = function (hue) {
+  var light = 0.53, rgb, shine;
+  function part(n) {
+    var k = (n + (hue + 360) % 360 / 30) % 12;
+    return Math.round(255 * (light - 0.72 * Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  }
+  do {
+    light += 0.03;
+    rgb = [part(0), part(8), part(4)];
+    shine = 0.2126 * Math.pow(rgb[0] / 255, 2.2) + 0.7152 * Math.pow(rgb[1] / 255, 2.2) + 0.0722 * Math.pow(rgb[2] / 255, 2.2);
+  } while (shine < 0.24 && light < 0.86);
+  return rgb.join(', ');
+};
+
+/* Sets the two accent colours. Without a hue, the ones from the stylesheet return. */
+RF.accent = function (hue) {
+  var style = document.documentElement.style, second;
+  if (hue === null) {
+    style.removeProperty('--glow');
+    style.removeProperty('--glow2');
+    return;
+  }
+  /* A neighbour on the colour wheel, on the side away from orange. */
+  second = hue > 300 ? hue - 44 : hue < 90 ? hue + 14 : hue + 40;
+  style.setProperty('--glow', RF.tone(hue));
+  style.setProperty('--glow2', RF.tone(second));
+};
+
+/* Lights the page with a picture; '' turns it back to the plain default. `scene` is an optional wide picture that is
+   shown sharp on top of the wash. */
+RF.light = function (url, scene) {
+  var wash = document.getElementById('wash'), img;
+  function put(address, name) {
+    var layer = RF.el('i' + name);
+    layer.style.backgroundImage = 'url("' + address + '")';
+    wash.appendChild(layer);
+    /* Measuring makes the browser draw the invisible state first, so the layer fades in. */
+    layer.getBoundingClientRect();
+    layer.className += ' on';
+    return layer;
+  }
+  function sweep(keep) {
+    var old = [], i;
+    for (i = 0; i < wash.childNodes.length; i++) { if (keep.indexOf(wash.childNodes[i]) < 0) { old.push(wash.childNodes[i]); } }
+    setTimeout(function () {
+      for (i = 0; i < old.length; i++) { if (old[i].parentNode) { wash.removeChild(old[i]); } }
+    }, 1200);
+    return old;
+  }
+  if (url === RF.lit) { return; }
+  RF.lit = url;
+  if (!url) {
+    sweep([]).forEach(function (layer) { layer.className = layer.className.replace(' on', ''); });
+    RF.accent(null);
+    return;
+  }
+  img = new Image();
+  img.onload = function () {
+    var layer, wide;
+    if (RF.lit !== url) { return; }
+    layer = put(img.src, '');
+    sweep([layer]);
+    RF.accent(RF.hueOf(img));
+    if (!scene) { return; }
+    wide = new Image();
+    wide.onload = function () {
+      /* Many sites hand out the small cover as their wide picture; stretched over the page it would only be a blur. */
+      if (RF.lit === url && wide.naturalWidth >= 700 && wide.naturalWidth > wide.naturalHeight * 1.2) { put(wide.src, '.sharp'); }
+    };
+    wide.src = scene;
+  };
+  img.src = RF.sized(url, 64);
+};
+
+/* 06-glass.js */
+/* Liquid glass for the floating controls: logo, search, settings and the dock.
+
+   The optics (a squircle bevel that refracts by Snell's law, the split into colours, the tone mapping, the lit rim and
+   the inner rims) come from liquid-rust, https://github.com/al1h3n/liquid-rust, translated from WGSL to WebGL 1. The
+   library itself needs WebGPU, which the iPad 4 lacks, and a picture of what lies behind the glass. A web page cannot
+   take one of itself, so `scene` redraws that strip of the page: the light, the covers and the headings.
+
+   liquid-rust is Copyright (c) 2026 al1h3n and used under the MIT License:
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+   documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+   rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+   persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and
+   this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS
+   PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+   HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+   ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+RF.glass = (function () {
+  /* The optics are the library's "regular" glass. Its tone pulls everything towards one dark brightness and keeps the
+     colour: dark places get lighter, bright covers darker, and white labels stay readable on both. */
+  var REGULAR = { bend: 0.7, depth: 30, split: 0.2, lift: 0.01, lum: 0.32, mix: 0.65, dark: 0.15, splay: 0.25, spec: 0.34, rim: 0.157, hair: 0.157, shade: 0.04, white: 0 };
+  /* The open tab is a clearer, brighter lens on the bar. */
+  var LENS = { bend: 0.6, depth: 16, split: 0.3, lift: 0.02, lum: 0.4, mix: 0.8, dark: 0, splay: 0.3, spec: 0.35, rim: 0.14, hair: 0.18, shade: 0, white: 0 };
+  /* The page behind the glass is redrawn four times smaller, which is the first half of the blur. */
+  var PAGE = '#08080a', PAD = 12, SMALL = 4, WASH_HEIGHT = 1000, WASH_SCALE = 8;
+  /* With a mouse the glass follows everything that scrolls behind it. The iPad 4 has no power to spare for that, so
+     there the glass keeps the light of the artwork. */
+  var live = matches('(hover: hover)'), calm = matches('(prefers-reduced-motion: reduce)');
+  var strips = [], pictures = {}, tiles = {}, stocked = [], wash = document.createElement('canvas'), veil = document.createElement('canvas');
+  var until = 0, washUntil = 0, washOld = true, washCount = 0, epoch = 0, running = false, last = 0, frame = 0, effort = 0, made = 0, making = false;
+  var pointer = { x: 0, y: 0, now: 0, goal: 0 };
+  var lens = { tab: null, show: 0, left: { x: 0, v: 0 }, right: { x: 0, v: 0 }, toRight: true };
+
+  var QUAD = 'attribute vec2 a; varying vec2 v; void main() { v = a; gl_Position = vec4(a * 2.0 - 1.0, 0.0, 1.0); }';
+  /* One picture of the page, with soft edges and four taps against flicker. `place` is x, y, width, height in points. */
+  var PLACE = [
+    'attribute vec2 a; varying vec2 v; uniform vec4 place; uniform vec2 sheet;',
+    'void main() {',
+    '  vec2 rim = 4.0 / place.zw;',
+    '  v = a * (1.0 + 2.0 * rim) - rim;',
+    '  gl_Position = vec4((place.xy + v * place.zw) / sheet * 2.0 - 1.0, 0.0, 1.0);',
+    '}'
+  ].join('\n');
+  var PICTURE = [
+    'precision highp float; varying vec2 v; uniform vec4 place, tint; uniform sampler2D pic;',
+    'void main() {',
+    '  vec2 tap = 2.0 / place.zw, soft = clamp((0.5 - abs(v - 0.5)) * place.zw / 4.0 + 0.5, 0.0, 1.0);',
+    '  gl_FragColor = tint * soft.x * soft.y * 0.25 * (texture2D(pic, v - tap) + texture2D(pic, v + tap)',
+    '    + texture2D(pic, v + tap * vec2(1.0, -1.0)) + texture2D(pic, v + tap * vec2(-1.0, 1.0)));',
+    '}'
+  ].join('\n');
+  /* The glass itself. Its B-spline is the second half of the blur. */
+  var GLASS = [
+    'precision highp float;',
+    'varying vec2 v;',
+    'uniform sampler2D pic;',
+    'uniform vec2 view, size;',      /* canvas (px), small picture (texels) */
+    'uniform vec4 map, box;',        /* px to picture: scale, shift; the glass: centre, half size (px) */
+    'uniform vec4 optics, face, shine, touch;',
+    'uniform vec3 more;',            /* shade, white, px per point */
+    'const vec2 LIGHT = vec2(-0.5, -0.866);',
+    'vec3 field(vec2 p) {',          /* distance to the pill and the direction outwards */
+    '  vec2 q = p - box.xy, s = vec2(q.x < 0.0 ? -1.0 : 1.0, q.y < 0.0 ? -1.0 : 1.0);',
+    '  float r = min(box.z, box.w);',
+    '  vec2 w = max(abs(q) - (box.zw - r), vec2(1e-4));',
+    '  float l = length(w);',
+    '  return vec3(l - r, s * w / l);',
+    '}',
+    'vec3 frost(vec2 p) {',          /* cubic B-spline with four taps */
+    '  vec2 t = (p * map.xy + map.zw) * size - 0.5, i = floor(t), f = t - i, f2 = f * f, f3 = f2 * f, e = 1.0 - f;',
+    '  vec2 w0 = e * e * e / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;',
+    '  vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / size, h1 = (i + 1.5 + w3 / g1) / size;',
+    '  return g0.y * (g0.x * texture2D(pic, h0).rgb + g1.x * texture2D(pic, vec2(h1.x, h0.y)).rgb)',
+    '    + g1.y * (g0.x * texture2D(pic, vec2(h0.x, h1.y)).rgb + g1.x * texture2D(pic, h1).rgb);',
+    '}',
+    'float slope(float t) { float u = 1.0 - t, c = u * u * u; return c * pow(max(1.0 - c * u, 1e-5), -0.75); }',
+    'float bent(float s, float eta) { float a = atan(s); return tan(a - asin(clamp(sin(a) / eta, -1.0, 1.0))); }',
+    'float phi(float x, float s) {',
+    '  float c = clamp(x / (s * 1.4142135), -4.0, 4.0), e = exp(2.0 * c * (1.1283792 + 0.1003 * c * c));',
+    '  return e / (e + 1.0);',
+    '}',
+    'float inner(vec2 p, vec2 o, float grow, float s) { return phi(field(p - o).x - grow, s); }',
+    'float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }',
+    'vec3 setLum(vec3 c, float l) {',
+    '  vec3 x = c + vec3(l - lum(c));',
+    '  float m = lum(x), lo = min(min(x.r, x.g), x.b), hi = max(max(x.r, x.g), x.b);',
+    '  if (lo < 0.0) { x = vec3(m) + (x - vec3(m)) * m / max(m - lo, 1e-5); }',
+    '  if (hi > 1.0) { x = vec3(m) + (x - vec3(m)) * (1.0 - m) / max(hi - m, 1e-5); }',
+    '  return x;',
+    '}',
+    'void main() {',
+    '  vec2 p = vec2(v.x, 1.0 - v.y) * view;',
+    '  vec3 f = field(p);',
+    '  float d = f.x, pt = more.z, cover = clamp(0.5 - d, 0.0, 1.0);',
+    '  if (cover <= 0.0) { gl_FragColor = vec4(0.0); return; }',
+    '  vec2 n = f.yz;',
+    '  float t = clamp(-d / optics.y, 0.0, 1.0), s = slope(t), reach = optics.x * optics.y, split = optics.z * 0.25;',
+    '  vec3 g = vec3(frost(p - n * reach * bent(s, 1.5 - split)).r, frost(p - n * reach * bent(s, 1.5)).g,',
+    '    frost(p - n * reach * bent(s, 1.5 + split)).b);',
+    /* tone */
+    '  g = min(g + face.x, vec3(1.0));',
+    '  g = mix(g, setLum(g, face.y), face.z);',
+    '  g = mix(g, vec3(1.0), more.y) * (1.0 - face.w);',
+    /* a thin line of light on the edge, brightest where it faces the light and on the opposite side */
+    '  float facing = dot(n, LIGHT), a = pow(max(facing, 0.0), 2.0), b = pow(max(-facing, 0.0), 2.0);',
+    '  float dir = facing > 0.0 ? shine.x + (1.0 - shine.x) * a : shine.x + (0.4 - shine.x) * b;',
+    '  float line = exp(d / (0.25 * pt * (1.0 + shine.x)));',
+    '  vec3 vivid = vec3(lum(g)) + (g - vec3(lum(g))) * 2.2;',
+    '  g = mix(g, vivid * 1.45 + vec3(0.05), clamp(line * dir * shine.y * 2.5, 0.0, 1.0));',
+    /* soft rims, the shade under the lit edge, and the hairlines */
+    '  vec2 o = -LIGHT * 40.0 * pt, h = -LIGHT * 1.25 * pt;',
+    '  g += shine.z * (inner(p, o, 40.0 * pt, 5.0 * pt) + inner(p, -o, 40.0 * pt, 5.0 * pt));',
+    '  g -= more.x * inner(p, o, 40.0 * pt, 15.0 * pt);',
+    '  g += shine.w * (inner(p, h, 0.0, 0.3 * pt) + inner(p, -h, 0.0, 0.3 * pt));',
+    /* the glass lights up from the finger or the mouse */
+    '  vec2 q = p - touch.xy;',
+    '  g += 0.22 * touch.w * exp(-dot(q, q) / (touch.z * touch.z)) * (1.0 - clamp(g, 0.0, 1.0));',
+    /* a trace of noise, or dark gradients would show steps */
+    '  g += (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;',
+    '  gl_FragColor = vec4(clamp(g, 0.0, 1.0), 1.0) * cover * optics.w;',
+    '}'
+  ].join('\n');
+
+  function matches(query) { return !!window.matchMedia && window.matchMedia(query).matches; }
+
+  /* ---- what lies behind the glass ---- */
+
+  /* Like object-fit: cover. `at` is the vertical position, 0 to 1. */
+  function cover(c, img, x, y, w, h, at) {
+    var iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(w / iw, h / ih), sw = Math.min(iw, w / k), sh = Math.min(ih, h / k);
+    c.drawImage(img, (iw - sw) / 2, (ih - sh) * at, sw, sh, x, y, w, h);
+  }
+
+  function corners(c, w, h, r) {
+    c.beginPath();
+    c.moveTo(r, 0);
+    c.arcTo(w, 0, w, h, r);
+    c.arcTo(w, h, 0, h, r);
+    c.arcTo(0, h, 0, 0, r);
+    c.arcTo(0, 0, w, 0, r);
+    c.clip();
+  }
+
+  /* All painting stays in ordinary memory: copying a canvas from one graphics context to another makes Firefox wait. */
+  function pencil(canvas, w, h) {
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    return canvas.getContext('2d', { willReadFrequently: true });
+  }
+
+  function shade(c, gradient, stops, w, h) {
+    var i;
+    for (i = 0; i < stops.length; i += 2) { gradient.addColorStop(stops[i], 'rgba(8, 8, 10, ' + stops[i + 1] + ')'); }
+    c.fillStyle = gradient;
+    c.fillRect(0, 0, w, h);
+  }
+
+  function pen(canvas, w, h) {
+    var cw = Math.ceil(w / WASH_SCALE), ch = h / WASH_SCALE, c = pencil(canvas, cw, ch);
+    c.setTransform(cw / w, 0, 0, ch / h, 0, 0);
+    return c;
+  }
+
+  function picture(url, done) {
+    var img = new Image();
+    img.onload = function () { done(80); };
+    img.src = url;
+    return img;
+  }
+
+  function address(node) {
+    var url = /url\("?([^")]+)/.exec(node.style.backgroundImage);
+    return url && url[1];
+  }
+
+  /* A small copy of .wash with the same layers, positions and shades as in app.css. */
+  function paintWash() {
+    var w = document.body.clientWidth, h = WASH_HEIGHT, c = pen(wash, w, h), kept = {}, v, g, i, url, img, glow;
+    var layers = document.getElementById('wash').childNodes;
+    c.globalAlpha = 1;
+    c.fillStyle = PAGE;
+    c.fillRect(0, 0, w, h);
+    glow = window.getComputedStyle(document.documentElement).getPropertyValue('--glow');
+    c.save();
+    c.translate(w / 2, 0);
+    c.scale(w * 0.707, h * 1.414);
+    g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, 'rgba(' + glow + ', 0.22)');
+    g.addColorStop(0.64, 'rgba(' + glow + ', 0)');
+    c.fillStyle = g;
+    c.fillRect(-1, 0, 2, 1);
+    c.restore();
+    for (i = 0; i < layers.length; i++) {
+      url = address(layers[i]);
+      if (!url) { continue; }
+      img = kept[url] = pictures[url] || picture(url, wakeWash);
+      if (!img.naturalWidth) { continue; }
+      if (layers[i].className.indexOf('sharp') < 0) {
+        c.globalAlpha = parseFloat(window.getComputedStyle(layers[i]).opacity);
+        cover(c, img, 0, 0, w, h, 0.3);
+        continue;
+      }
+      v = pen(veil, w, h);
+      v.globalCompositeOperation = 'source-over';
+      v.clearRect(0, 0, w, h);
+      cover(v, img, 0, 0, w, w * 0.5625, 0.5);
+      g = v.createLinearGradient(0, 0, 0, w * 0.5625);
+      g.addColorStop(0.45, '#000');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      v.globalCompositeOperation = 'destination-in';
+      v.fillStyle = g;
+      v.fillRect(0, 0, w, h);
+      c.globalAlpha = parseFloat(window.getComputedStyle(layers[i]).opacity);
+      c.drawImage(veil, 0, 0, w, h);
+    }
+    pictures = kept;
+    washCount += 1;
+    c.globalAlpha = 1;
+    shade(c, c.createLinearGradient(0, 0, 0, h), [0, 0.3, 0.4, 0.46, 0.74, 0.84, 1, 1], w, h);
+    shade(c, c.createLinearGradient(0, 0, w, 0), [0, 0.62, 0.46, 0.3, 0.78, 0], w, h);
+  }
+
+  /* A half-size copy of a cover, a card or a heading, made once with its round corners. After that the graphics chip
+     only moves it. At most two are made in one frame; for the others there is null until a later one. */
+  function copy(node, from, at, radius) {
+    var w, h, c, box, range, text, find, hit, r, what = from ? from.src : node.textContent;
+    if (node.rfCopy && node.rfCopy.epoch === epoch && node.rfCopy.what === what) { return node.rfCopy; }
+    if (made > 1) {
+      wake(60);
+      return null;
+    }
+    made += 1;
+    forget(node);
+    w = node.offsetWidth;
+    h = node.offsetHeight;
+    c = pencil(document.createElement('canvas'), Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
+    node.rfCopy = { epoch: epoch, what: what, canvas: c.canvas, on: {} };
+    stocked.push(node);
+    c.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    if (from) {
+      if (radius) { corners(c, w, h, radius); }
+      cover(c, from, 0, 0, w, h, at);
+      if (node.tagName !== 'IMG') {
+        /* The blurred covers in Continue Watching and in the waiting player are dimmed in app.css. */
+        c.fillStyle = 'rgba(8, 8, 10, .48)';
+        c.fillRect(0, 0, w, h);
+      }
+      return node.rfCopy;
+    }
+    box = node.getBoundingClientRect();
+    text = node.firstChild;
+    r = window.getComputedStyle(node);
+    c.font = r.fontWeight + ' ' + r.fontSize + ' ' + r.fontFamily;
+    c.fillStyle = r.color;
+    c.textBaseline = 'middle';
+    if (text && text.nodeType === 3) {
+      range = document.createRange();
+      find = /\S+/g;
+      while ((hit = find.exec(text.nodeValue))) {
+        range.setStart(text, hit.index);
+        range.setEnd(text, hit.index + hit[0].length);
+        r = range.getBoundingClientRect();
+        c.fillText(hit[0], r.left - box.left, r.top - box.top + r.height / 2, r.width);
+      }
+    }
+    return node.rfCopy;
+  }
+
+  function forget(node) {
+    var held = node.rfCopy;
+    if (!held) { return; }
+    strips.forEach(function (s) { if (held.on[s.name] && s.gl) { s.gl.deleteTexture(held.on[s.name]); } });
+    node.rfCopy = null;
+    stocked.splice(stocked.indexOf(node), 1);
+  }
+
+  /* Gives back the memory of everything that has left the page. */
+  function tidy() {
+    stocked.slice().forEach(function (node) { if (!document.body.contains(node)) { forget(node); } });
+  }
+
+  /* Where a picture sits in its frame, as object-position in app.css. */
+  function height(node) { return / season /.test(' ' + node.parentNode.className + ' ') ? 0.25 : 0.5; }
+
+  /* Makes the copies of all covers one by one before they are needed, a little at a time. */
+  function stock() {
+    var list, i;
+    making = false;
+    if (!live) { return; }
+    list = document.getElementById('page').getElementsByTagName('img');
+    for (i = 0; i < list.length; i++) {
+      if ((!list[i].rfCopy || list[i].rfCopy.epoch !== epoch) && list[i].naturalWidth && list[i].offsetWidth) {
+        made = 0;
+        copy(list[i], list[i], height(list[i]), 14);
+        stockSoon();
+        return;
+      }
+    }
+  }
+
+  function stockSoon() {
+    if (making) { return; }
+    making = true;
+    setTimeout(stock, 50);
+  }
+
+  /* Everything that may show through the glass, measured once per frame for both strips. */
+  function look() {
+    var seen = [], high = window.innerHeight, wide = window.innerWidth, sections = document.getElementById('page').childNodes, nodes, box, i, k;
+    for (i = 0; live && i < sections.length; i++) {
+      box = sections[i].getBoundingClientRect();
+      if (box.bottom < 0 || box.top > high) { continue; }
+      nodes = sections[i].querySelectorAll('.stage-in, .stage-msg, .bg, img, h1, h2, .btn.main');
+      for (k = 0; k < nodes.length; k++) {
+        box = nodes[k].getBoundingClientRect();
+        if (box.width && box.right > 0 && box.left < wide && box.bottom > 0 && box.top < high && (box.top < 100 || box.bottom > high - 110)) {
+          seen.push({ node: nodes[k], box: box });
+        }
+      }
+    }
+    return seen;
+  }
+
+  /* Draws one picture, given in points from the top left of the window, with a colour or strength. */
+  function put(s, picture, x, y, w, h, tint) {
+    var gl = s.gl, at = s.scene.at;
+    gl.bindTexture(gl.TEXTURE_2D, picture);
+    gl.uniform4f(at.place, x, y - s.box.top + PAD, w, h);
+    gl.uniform4f(at.tint, tint[0], tint[1], tint[2], tint[3]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function putCopy(s, held, r, strength) {
+    if (!held) { return; }
+    if (!held.on[s.name]) {
+      held.on[s.name] = texture(s.gl);
+      upload(s.gl, held.canvas);
+    }
+    put(s, held.on[s.name], r.left, r.top, r.width, r.height, [strength, strength, strength, strength]);
+  }
+
+  function putNode(s, node, r) {
+    var around, from;
+    if (node.tagName === 'IMG') {
+      if (!node.naturalWidth) { return; }
+      for (around = node.parentNode; around && around.className !== 'eps'; around = around.parentNode) { }
+      if (around && (r.bottom < around.getBoundingClientRect().top || r.top > around.getBoundingClientRect().bottom)) { return; }
+      /* Covers further back in the deck and closed seasons are dimmed, and covers waiting for their turn are invisible. */
+      around = ' ' + node.parentNode.className + ' ' + node.parentNode.parentNode.className + ' ';
+      if (/ (away|gone) /.test(around)) { return; }
+      putCopy(s, copy(node, node, height(node), 14), r, / c1 /.test(around) ? 0.58 : / c2 /.test(around) ? 0.34 : / season /.test(around) && !/ on /.test(around) ? 0.4 : 1);
+    } else if (node.className === 'bg' || node.className === 'stage-msg') {
+      from = address(node);
+      if (!from) { return; }
+      from = tiles[from] = tiles[from] || picture(from, wake);
+      if (from.naturalWidth) { putCopy(s, copy(node, from, 0.5, node.className === 'bg' ? 18 : 0), r, 1); }
+    } else if (/^H/.test(node.tagName)) {
+      putCopy(s, copy(node), r, 1);
+    } else {
+      put(s, s.white, r.left, r.top, r.width, r.height, node.className === 'stage-in' ? [0, 0, 0, 1] : [1, 1, 1, 1]);
+    }
+  }
+
+  /* The strip of the page behind the glass: the light first, then everything on top of it. */
+  function scene(s, seen) {
+    var gl = s.gl, top = s.box.top - PAD, bottom = s.box.bottom + PAD;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, s.buffer);
+    gl.viewport(0, 0, s.wide, s.high);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(8 / 255, 8 / 255, 10 / 255, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(s.scene.program);
+    gl.uniform2f(s.scene.at.sheet, s.wide * SMALL, s.high * SMALL);
+    if (s.washCount !== washCount) {
+      s.washCount = washCount;
+      gl.bindTexture(gl.TEXTURE_2D, s.light);
+      upload(gl, wash);
+    }
+    put(s, s.light, 0, live ? -window.pageYOffset : 0, document.body.clientWidth, WASH_HEIGHT, [1, 1, 1, 1]);
+    seen.forEach(function (it) {
+      if (it.box.bottom > top && it.box.top < bottom) { putNode(s, it.node, it.box); }
+    });
+  }
+
+  /* ---- the glass ---- */
+
+  function program(gl, corner, code, names) {
+    var p = gl.createProgram(), spots = {};
+    [[gl.VERTEX_SHADER, corner], [gl.FRAGMENT_SHADER, code]].forEach(function (part) {
+      var shader = gl.createShader(part[0]);
+      gl.shaderSource(shader, part[1]);
+      gl.compileShader(shader);
+      gl.attachShader(p, shader);
+    });
+    gl.bindAttribLocation(p, 0, 'a');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { return null; }
+    names.forEach(function (name) { spots[name] = gl.getUniformLocation(p, name); });
+    return { program: p, at: spots };
+  }
+
+  function texture(gl) {
+    var t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return t;
+  }
+
+  function upload(gl, from) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from); }
+
+  /* Everything that lives on the graphics chip; false where WebGL does not work. */
+  function prepare(s) {
+    var gl, options = { alpha: true, antialias: false, depth: false, stencil: false };
+    try { gl = s.canvas.getContext('webgl', options) || s.canvas.getContext('experimental-webgl', options); } catch (e) { gl = null; }
+    if (!gl) { return false; }
+    s.scene = program(gl, PLACE, PICTURE, ['place', 'sheet', 'tint']);
+    s.glass = program(gl, QUAD, GLASS, ['view', 'size', 'map', 'box', 'optics', 'face', 'shine', 'touch', 'more']);
+    if (!s.scene || !s.glass) { return false; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.BLEND);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    s.light = texture(gl);
+    s.washCount = -1;
+    s.white = texture(gl);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    s.small = texture(gl);
+    s.buffer = gl.createFramebuffer();
+    s.ratio = 0;
+    s.gl = gl;
+    return true;
+  }
+
+  function measure(s) {
+    var gl = s.gl, ratio = Math.min(window.devicePixelRatio || 1, 2), w, h;
+    s.box = s.canvas.getBoundingClientRect();
+    w = Math.round(s.box.width * ratio);
+    h = Math.round(s.box.height * ratio);
+    if (!w || (s.ratio === ratio && s.canvas.width === w && s.canvas.height === h)) { return !!w; }
+    s.ratio = ratio;
+    s.canvas.width = w;
+    s.canvas.height = h;
+    s.wide = Math.ceil(s.box.width / SMALL);
+    s.high = Math.ceil((s.box.height + 2 * PAD) / SMALL);
+    gl.bindTexture(gl.TEXTURE_2D, s.small);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, s.wide, s.high, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, s.buffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.small, 0);
+    return true;
+  }
+
+  /* One pill of glass; the place is in points from the top left of the strip, rounded to whole pixels for a crisp rim. */
+  function pour(s, look, x, y, w, h, show) {
+    var gl = s.gl, at = s.glass.at, k = s.ratio, x0 = Math.round(x * k), y0 = Math.round(y * k), x1 = Math.round((x + w) * k), y1 = Math.round((y + h) * k);
+    if (x1 - x0 < 2 || show < 0.01) { return; }
+    gl.scissor(x0 - 1, s.canvas.height - y1 - 1, x1 - x0 + 2, y1 - y0 + 2);
+    gl.uniform4f(at.box, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2);
+    gl.uniform4f(at.optics, look.bend, look.depth * k, look.split, show);
+    gl.uniform4f(at.face, look.lift, look.lum, look.mix, look.dark);
+    gl.uniform4f(at.shine, look.splay, look.spec, look.rim, look.hair);
+    gl.uniform3f(at.more, look.shade, look.white, k);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function draw(s, seen) {
+    var gl = s.gl, at, k, r, squeeze;
+    if (!gl || !measure(s)) { return; }
+    k = s.ratio;
+    scene(s, seen);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, s.canvas.width, s.canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.bindTexture(gl.TEXTURE_2D, s.small);
+    gl.useProgram(s.glass.program);
+    at = s.glass.at;
+    gl.uniform2f(at.view, s.canvas.width, s.canvas.height);
+    gl.uniform2f(at.size, s.wide, s.high);
+    gl.uniform4f(at.map, 1 / k / s.wide / SMALL, 1 / k / s.high / SMALL, s.box.left / s.wide / SMALL, PAD / s.high / SMALL);
+    gl.uniform4f(at.touch, (pointer.x - s.box.left) * k, (pointer.y - s.box.top) * k, 70 * k, pointer.now);
+    s.nodes.forEach(function (node) {
+      r = node.getBoundingClientRect();
+      pour(s, REGULAR, r.left - s.box.left, r.top - s.box.top, r.width, r.height, 1);
+    });
+    if (s.lens && lens.tab) {
+      /* The faster it travels, the flatter it gets. */
+      squeeze = Math.min(6, Math.abs(lens.left.v + lens.right.v) / 700);
+      pour(s, LENS, r.left - s.box.left + lens.left.x, r.top - s.box.top + lens.tab.offsetTop + squeeze / 2, lens.right.x - lens.left.x, lens.tab.offsetHeight - squeeze, lens.show);
+    }
+  }
+
+  /* ---- movement ---- */
+
+  /* A spring with Apple's duration and bounce, as in the library. */
+  function spring(s, goal, seconds, bounce, dt) {
+    var w = 2 * Math.PI / seconds, n = Math.ceil(dt / 0.004), h = dt / n;
+    while (n > 0) {
+      s.v += (w * w * (goal - s.x) - 2 * (1 - bounce) * w * s.v) * h;
+      s.x += s.v * h;
+      n -= 1;
+    }
+    if (Math.abs(goal - s.x) > 0.1 || Math.abs(s.v) > 2) { return true; }
+    s.x = goal;
+    s.v = 0;
+    return false;
+  }
+
+  function advance(dt) {
+    var moving = false, tab = lens.tab, goal, left, right;
+    if (tab && tab.offsetWidth) {
+      goal = / on$/.test(tab.className) ? 1 : 0;
+      left = tab.offsetLeft;
+      right = left + tab.offsetWidth;
+      if (calm || lens.show < 0.02) {
+        lens.left = { x: left, v: 0 };
+        lens.right = { x: right, v: 0 };
+      } else {
+        /* The edge in front runs ahead and the other one follows, so the drop stretches on its way. */
+        moving = spring(lens.left, left, lens.toRight ? 0.46 : 0.32, 0.2, dt);
+        moving = spring(lens.right, right, lens.toRight ? 0.32 : 0.46, 0.2, dt) || moving;
+      }
+      lens.show += (goal - lens.show) * Math.min(1, dt * 12);
+      moving = moving || Math.abs(goal - lens.show) > 0.01;
+    }
+    pointer.now += (pointer.goal - pointer.now) * Math.min(1, dt * (pointer.goal > pointer.now ? 14 : 5));
+    return moving || Math.abs(pointer.goal - pointer.now) > 0.01;
+  }
+
+  function step(now) {
+    var started = window.performance.now(), seen, moving = advance(Math.min(0.05, Math.max(0.001, (now - last) / 1000)));
+    last = now;
+    frame += 1;
+    made = 0;
+    try {
+      /* While only the light fades over, a quarter of the frames is enough for the iPad. */
+      if (live || moving || frame % 4 === 0 || now >= until) {
+        if (washOld) {
+          paintWash();
+          washOld = now < washUntil;
+        }
+        seen = look();
+        strips.forEach(function (s) { draw(s, seen); });
+      }
+    } catch (e) {
+      plain('Glass: ' + e.message);
+    }
+    /* A computer that is too busy for this gets the calm glass of the iPad instead of a stuttering page. */
+    if (!made) { effort += (Math.min(40, window.performance.now() - started) - effort) * 0.04; }
+    if (live && effort > 13) { live = false; wakeWash(100); }
+    if (strips.length && (moving || now < until)) { window.requestAnimationFrame(step); } else { running = false; }
+  }
+
+  /* Redraws for the given time; without a reason nothing is drawn at all. */
+  function wake(ms) {
+    var now = window.performance.now();
+    until = Math.max(until, now + ms);
+    if (!running && strips.length) {
+      running = true;
+      last = now;
+      window.requestAnimationFrame(step);
+    }
+  }
+
+  function wakeWash(ms) {
+    washUntil = Math.max(washUntil, window.performance.now() + ms);
+    washOld = true;
+    wake(ms);
+  }
+
+  /* Back to the plain dark controls of the stylesheet. */
+  function plain(reason) {
+    strips.forEach(function (s) { s.canvas.style.display = 'none'; });
+    strips = [];
+    document.body.className = '';
+    if (reason) { window.rfReport(reason); }
+  }
+
+  function strip(name, nodes, before) {
+    var s = { canvas: RF.el('canvas.glaze.' + name, { 'aria-hidden': 'true' }), name: name, nodes: nodes, lens: name === 'low' };
+    if (!prepare(s)) { return false; }
+    /* The iPad takes the graphics memory away from pages in the background. */
+    s.canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); s.gl = null; document.body.className = ''; }, false);
+    s.canvas.addEventListener('webglcontextrestored', function () {
+      epoch += 1;
+      if (prepare(s)) { document.body.className = 'glass'; wakeWash(200); }
+    }, false);
+    before.parentNode.insertBefore(s.canvas, before.nextSibling);
+    strips.push(s);
+    return true;
+  }
+
+  function follow(node) {
+    function aim(goal) {
+      return function (e) {
+        var spot = e.touches && e.touches.length ? e.touches[0] : e;
+        if (spot.clientX !== undefined) { pointer.x = spot.clientX; pointer.y = spot.clientY; }
+        pointer.goal = goal;
+        wake(60);
+      };
+    }
+    if (live) {
+      node.addEventListener('mousemove', aim(0.5), false);
+      node.addEventListener('mouseleave', aim(0), false);
+      node.addEventListener('mousedown', aim(1), false);
+    }
+    node.addEventListener('touchstart', aim(1), false);
+    node.addEventListener('touchend', aim(0), false);
+    node.addEventListener('touchcancel', aim(0), false);
+  }
+
+  return {
+    start: function (bar, controls, dock) {
+      if (!strip('top', controls, bar) || !strip('low', [dock], dock)) { plain(); return; }
+      document.body.className = 'glass';
+      controls.concat(dock).forEach(follow);
+      window.addEventListener('resize', function () { epoch += 1; wakeWash(300); }, false);
+      new MutationObserver(function () { wakeWash(1300); }).observe(document.getElementById('wash'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      if (live) {
+        window.addEventListener('scroll', function () { if (live) { wake(150); } }, true);
+        document.addEventListener('load', function () { wake(60); stockSoon(); }, true);
+        new MutationObserver(function () { tidy(); wake(800); }).observe(document.getElementById('page'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      }
+      wakeWash(1500);
+    },
+    /* The drop of light moves to this tab; without one it fades away. */
+    select: function (tab) {
+      if (tab) {
+        lens.toRight = !lens.tab || tab.offsetLeft >= lens.tab.offsetLeft;
+        lens.tab = tab;
+      }
+      wake(100);
+    }
+  };
+}());
+
+/* 10-parts.js */
+/* Pieces shared by several pages: navigation bar, cards, shelves, states. */
+
+/* draw('0 0 24 24', 'name', [['path', {d: '...'}], ...]) */
+RF.draw = function (box, name, parts) {
+  var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), i, key, part;
+  svg.setAttribute('viewBox', box);
+  svg.setAttribute('aria-hidden', 'true');
+  if (name) { svg.setAttribute('class', name); }
+  for (i = 0; i < parts.length; i++) {
+    part = document.createElementNS(ns, parts[i][0]);
+    for (key in parts[i][1]) { if (Object.prototype.hasOwnProperty.call(parts[i][1], key)) { part.setAttribute(key, parts[i][1][key]); } }
+    svg.appendChild(part);
+  }
+  return svg;
+};
+
+RF.nav = function (route) {
+  var bar = document.getElementById('nav');
+  var tabs = [['/', 'Home', 'home', 'home'], ['/movies', 'Movies', 'movies', 'film'], ['/tv', 'TV Shows', 'tv', 'tv'], ['/anime', 'Anime', 'anime', 'spark'], ['/my-list', 'My List', 'my-list', 'mark']];
+  var i, on = null;
+  if (!bar.firstChild) {
+    bar.appendChild(RF.link('a.brand', '/', { 'aria-label': 'Rustflix home' }, [RF.el('i.logo'), RF.el('span', null, 'Rustflix')]));
+    /* The dock floats at the bottom, in reach of both thumbs. */
+    RF.tabBar = RF.el('nav.dock', { 'aria-label': 'Main' });
+    document.body.appendChild(RF.tabBar);
+    RF.searchBox = RF.el('input', { type: 'search', placeholder: 'What do you want to watch?', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+    RF.searchBox.oninput = function () {
+      clearTimeout(RF.searchTimer);
+      RF.searchTimer = setTimeout(RF.searchNow, 400);
+    };
+    RF.searchForm = RF.el('form.search', { action: '/search', role: 'search' }, [RF.draw('0 0 24 24', 'line', [['circle', { cx: 10.8, cy: 10.8, r: 6.3 }], ['path', { d: 'M15.5 15.5L20 20' }]]), RF.searchBox]);
+    RF.searchForm.onsubmit = function (e) {
+      e.preventDefault();
+      clearTimeout(RF.searchTimer);
+      RF.searchNow();
+      RF.searchBox.blur();
+    };
+    bar.appendChild(RF.searchForm);
+    RF.gear = RF.link('a.gear', '/settings', { 'aria-label': 'Settings' }, [RF.draw('0 0 24 24', 'line', [['path', { d: 'M10.2 5.4L10.6 2.9A9.2 9.2 0 0 1 13.4 2.9L13.8 5.4A6.8 6.8 0 0 1 15.4 6.1L17.4 4.6A9.2 9.2 0 0 1 19.4 6.6L17.9 8.6A6.8 6.8 0 0 1 18.6 10.2L21.1 10.6A9.2 9.2 0 0 1 21.1 13.4L18.6 13.8A6.8 6.8 0 0 1 17.9 15.4L19.4 17.4A9.2 9.2 0 0 1 17.4 19.4L15.4 17.9A6.8 6.8 0 0 1 13.8 18.6L13.4 21.1A9.2 9.2 0 0 1 10.6 21.1L10.2 18.6A6.8 6.8 0 0 1 8.6 17.9L6.6 19.4A9.2 9.2 0 0 1 4.6 17.4L6.1 15.4A6.8 6.8 0 0 1 5.4 13.8L2.9 13.4A9.2 9.2 0 0 1 2.9 10.6L5.4 10.2A6.8 6.8 0 0 1 6.1 8.6L4.6 6.6A9.2 9.2 0 0 1 6.6 4.6L8.6 6.1A6.8 6.8 0 0 1 10.2 5.4z' }], ['circle', { cx: 12, cy: 12, r: 2.9 }]])]);
+    bar.appendChild(RF.gear);
+    RF.dockTabs = tabs.map(function (tab) {
+      return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
+    });
+    RF.glass.start(bar, [bar.firstChild, RF.searchForm, RF.gear], RF.tabBar);
+  }
+  /* On the watch page it would cover the playback buttons; the logo leads home from there. */
+  RF.tabBar.className = route.name === 'watch' ? 'dock hidden' : 'dock';
+  for (i = 0; i < tabs.length; i++) {
+    RF.dockTabs[i].className = tabs[i][2] === route.name ? 'tab on' : 'tab';
+    if (tabs[i][2] === route.name) { RF.dockTabs[i].setAttribute('aria-current', 'page'); on = RF.dockTabs[i]; } else { RF.dockTabs[i].removeAttribute('aria-current'); }
+  }
+  RF.glass.select(on);
+  RF.gear.className = route.name === 'settings' ? 'gear on' : 'gear';
+  if (route.name !== 'search' && document.activeElement !== RF.searchBox) { RF.searchBox.value = ''; }
+};
+
+RF.searchNow = function () {
+  var text = RF.searchBox.value.replace(/^\s+|\s+$/g, '');
+  var here = RF.parsePath().name === 'search';
+  if (text.length < 2) { return; }
+  /* While typing, replace the address, so Back leaves the search in one step. */
+  RF.go('/search' + RF.query({ q: text }), here);
+};
+
+RF.loading = function (text) {
+  return RF.el('div.empty', { role: 'status' }, [RF.el('div.spin'), text || 'Loading']);
+};
+
+RF.failure = function (error, retry) {
+  var box = RF.el('div.empty', { role: 'alert' }, [RF.el('p', { style: 'margin-bottom:16px' }, error.message)]);
+  if (retry) { box.appendChild(RF.el('button.btn', { type: 'button', onclick: retry }, 'Try again')); }
+  return box;
+};
+
+/* Grey shapes in the place of what is still loading. */
+RF.ghost = function (kind) {
+  var i, row = RF.el(kind === 'grid' ? 'div.grid' : 'div.row');
+  for (i = 0; i < (kind === 'grid' ? 14 : 10); i++) { row.appendChild(RF.el('span.card', null, RF.el('span.art'))); }
+  return RF.el('div.ghost', { role: 'status', 'aria-label': 'Loading' }, [
+    kind === 'home' ? RF.el('div.ghost-hero', null, [RF.el('b'), RF.el('b'), RF.el('b')]) : null, row
+  ]);
+};
+
+/* A picture that falls back to the title when it cannot be loaded. */
+RF.picture = function (url, title) {
+  var art = RF.el('span.art'), img = null;
+  function blank() {
+    if (img) { art.removeChild(img); }
+    art.insertBefore(RF.el('span.blank', null, title), art.firstChild);
+  }
+  if (url) {
+    img = RF.el('img', { src: url, alt: '', onerror: blank });
+    art.appendChild(img);
+  } else {
+    blank();
+  }
+  return art;
+};
+
+RF.star = function (rating, spec) { return RF.el(spec, null, [RF.el('i', null, '★'), rating]); };
+
+/* Rating, type, year and source in one line; `first` comes before them. */
+RF.facts = function (c, first) {
+  return RF.el('div.facts', null, [
+    first ? RF.el('b', null, first) : null, c.rating ? RF.star(c.rating, 'span.rate') : null, RF.el('span', null, RF.typeName(c.media_type)),
+    c.year ? RF.el('span', null, c.year) : null, c.badge ? RF.el('span', null, c.badge) : null, c.source_name ? RF.el('span.from', null, c.source_name) : null
+  ]);
+};
+
+/* `rank` puts a large number beside the cover. */
+RF.card = function (c, showSource, rank) {
+  var art = RF.picture(c.poster, c.title), facts = [RF.typeName(c.media_type)];
+  if (c.year) { facts.push(c.year); }
+  if (showSource && c.source_name) { facts.push(c.source_name); }
+  if (c.badge) { art.appendChild(RF.el('span.badge', null, c.badge)); }
+  if (c.rating) { art.appendChild(RF.star(c.rating, 'span.score')); }
+  return RF.link('a.card' + (rank ? '.rank' : '') + (rank > 9 ? '.two' : ''), RF.watchPath(c.source_id, c.id), { title: c.title }, [
+    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts.join(' · '))
+  ]);
+};
+
+RF.progressCard = function (p, removed) {
+  var card, img, wash = RF.el('i.bg'), bar = RF.el('i'), tile = RF.el('span.art.tile', null, wash);
+  var share = p.duration_secs > 0 ? Math.min(100, Math.round(p.position_secs / p.duration_secs * 100)) : 0;
+  var left = p.duration_secs > 0 ? Math.max(1, Math.round((p.duration_secs - p.position_secs) / 60)) + ' min left' : '';
+  var remove = RF.el('button.remove', { type: 'button', 'aria-label': 'Remove ' + p.title + ' from Continue Watching' }, RF.el('span', null, '×'));
+  if (p.poster_url) {
+    img = RF.el('img', { alt: '' });
+    img.onload = function () {
+      /* An upright cover would lose most of itself in a wide card, so it stands beside the text instead. */
+      if (img.naturalWidth < img.naturalHeight * 1.2) {
+        wash.style.backgroundImage = 'url("' + RF.sized(p.poster_url, 64) + '")';
+        tile.className += ' tall';
+      }
+      tile.className += ' in';
+    };
+    img.src = p.poster_url;
+    tile.appendChild(img);
+  }
+  bar.style.width = share + '%';
+  tile.appendChild(RF.el('span.cap', null, [
+    RF.el('b', null, p.title), p.episode_label ? RF.el('span', null, p.episode_label) : null, left ? RF.el('em', null, left) : null
+  ]));
+  tile.appendChild(RF.el('span.go', null, RF.icon('play')));
+  tile.appendChild(RF.el('span.bar', null, bar));
+  remove.onclick = function () {
+    RF.request('DELETE', '/api/progress' + RF.query({ source: p.source_id, item: p.item_id }), null, function (error) {
+      if (error) { RF.toast(error.message); return; }
+      card.parentNode.removeChild(card);
+      removed();
+    });
+  };
+  card = RF.el('div.card.wide', null, [
+    RF.link('a', RF.watchPath(p.source_id, p.item_id) + RF.query({ ep: p.episode_id, play: 1 }), {}, tile), remove
+  ]);
+  return card;
+};
+
+/* Moves a row smoothly to a place; scrollTo({behavior}) does not exist on iOS 10. */
+RF.glide = function (row, to) {
+  var from = row.scrollLeft, start = new Date().getTime();
+  row.rfGoal = Math.max(0, Math.min(to, row.scrollWidth - row.clientWidth));
+  clearInterval(row.rfGlide);
+  row.rfGlide = setInterval(function () {
+    var t = Math.min(1, (new Date().getTime() - start) / 260);
+    row.scrollLeft = from + (row.rfGoal - from) * (1 - (1 - t) * (1 - t));
+    if (t === 1) { clearInterval(row.rfGlide); row.rfGlide = 0; }
+  }, 16);
+};
+
+RF.arrow = function (row, title, direction) {
+  return RF.el('button.arrow', {
+    type: 'button', 'aria-label': 'Scroll ' + title + (direction < 0 ? ' left' : ' right'),
+    onclick: function () { RF.glide(row, row.scrollLeft + direction * Math.max(200, row.clientWidth - 180)); }
+  }, RF.icon(direction < 0 ? 'left' : 'right'));
+};
+
+/* Lets a mouse pull a row along or roll it with the wheel. Fingers can scroll it without this. */
+RF.pull = function (row) {
+  var from, start, pulled = false;
+  if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) { return; }
+  function move(e) {
+    if (Math.abs(e.clientX - from) > 5) { pulled = true; }
+    if (pulled) { row.scrollLeft = start - (e.clientX - from); }
+  }
+  function drop() {
+    document.removeEventListener('mousemove', move, false);
+    document.removeEventListener('mouseup', drop, false);
+    /* The click that follows belongs to the pull, the next one does not. */
+    setTimeout(function () { pulled = false; }, 0);
+  }
+  row.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) { return; }
+    /* Otherwise the browser would mark the text or carry the picture away. */
+    e.preventDefault();
+    clearInterval(row.rfGlide);
+    row.rfGlide = 0;
+    from = e.clientX;
+    start = row.scrollLeft;
+    document.addEventListener('mousemove', move, false);
+    document.addEventListener('mouseup', drop, false);
+  }, false);
+  row.addEventListener('click', function (e) {
+    if (pulled) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  row.addEventListener('wheel', function (e) {
+    var by = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? row.clientWidth : 1), at = row.rfGlide ? row.rfGoal : row.scrollLeft;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || e.shiftKey) { return; }
+    /* At either end, and while the page itself is on the move, the wheel scrolls the page as usual. */
+    if ((by < 0 ? at < 1 : at > row.scrollWidth - row.clientWidth - 1) || new Date().getTime() - RF.pageMoved < 250) { return; }
+    e.preventDefault();
+    RF.glide(row, at + by * 1.6);
+  }, false);
+};
+RF.pageMoved = 0;
+window.addEventListener('scroll', function () { RF.pageMoved = new Date().getTime(); }, false);
+
+RF.ROW = 20;
+
+/* One horizontal row. At most 20 cards are in the page until "Load more" is tapped: iPad 4 has 1 GB of memory.
+   make(item, index) builds a card; `all` is where "View more" leads. */
+RF.shelf = function (title, items, make, all) {
+  var row = RF.el('div.row'), shown = 0, parts = title.split(' • ');
+  var button = RF.el('button', { type: 'button', onclick: function () { fill(); } });
+  /* The button lies over an empty cover, so it is exactly as large as its neighbours. */
+  var more = RF.el('div.more-card', null, [RF.el('span.art'), button]);
+  var head = RF.el('div.shelf-head', null, [
+    RF.el('h2', null, [parts[1] || title, parts[1] ? RF.el('small', null, parts[0]) : null]),
+    all ? RF.link('a.all', all, { 'aria-label': 'View more: ' + title }, ['View more', RF.icon('right')]) : null,
+    RF.arrow(row, title, -1), RF.arrow(row, title, 1)
+  ]);
+  function fill() {
+    var end = Math.min(items.length, shown + RF.ROW);
+    var batch = document.createDocumentFragment();
+    if (more.parentNode) { row.removeChild(more); }
+    for (; shown < end; shown++) { batch.appendChild(make(items[shown], shown)); }
+    if (shown < items.length) {
+      RF.clear(button).appendChild(RF.icon('plus'));
+      button.appendChild(document.createTextNode('Load ' + (items.length - shown) + ' more'));
+      batch.appendChild(more);
+    }
+    row.appendChild(batch);
+  }
+  fill();
+  /* Once it is on the page: arrows are only useful when there is something to scroll to. */
+  setTimeout(function () { if (row.scrollWidth <= row.clientWidth + 4) { head.className += ' fits'; } }, 0);
+  return RF.el('section.shelf', null, [head, row]);
+};
+
+RF.grid = function (root, items, showSource) {
+  var grid = RF.el('div.grid');
+  var shown = 0;
+  var button = RF.el('button.btn', { type: 'button' }, 'Load more');
+  function fill() {
+    var end = Math.min(items.length, shown + 24);
+    for (; shown < end; shown++) { grid.appendChild(RF.card(items[shown], showSource)); }
+    if (shown >= items.length && button.parentNode) { button.parentNode.removeChild(button); }
+  }
+  root.appendChild(grid);
+  if (items.length > 24) { root.appendChild(RF.el('div.pager', null, button)); }
+  button.onclick = fill;
+  fill();
+};
+
+RF.toggleList = function (card, listed, done) {
+  var body = { source_id: card.source_id, item_id: card.id, title: card.title, poster_url: card.poster, media_type: card.media_type, year: card.year };
+  var after = function (error) {
+    if (error) { RF.toast(error.message); return; }
+    RF.toast(listed ? 'Removed from My List' : 'Added to My List');
+    done(!listed);
+  };
+  if (listed) {
+    RF.request('DELETE', '/api/mylist' + RF.query({ source: card.source_id, item: card.id }), null, after);
+  } else {
+    RF.post('/api/mylist', body, after);
+  }
+};
+
+RF.listButton = function (card, listed) {
+  var button = RF.el('button.btn', { type: 'button' });
+  function draw() {
+    RF.clear(button);
+    button.appendChild(RF.icon(listed ? 'check' : 'plus'));
+    button.appendChild(document.createTextNode('My List'));
+    button.setAttribute('aria-pressed', listed ? 'true' : 'false');
+  }
+  button.onclick = function () {
+    RF.toggleList(card, listed, function (now) {
+      listed = now;
+      /* The button is drawn again with every slide and episode. */
+      card.in_my_list = now;
+      RF.listed[card.source_id + '|' + card.id] = now;
+      draw();
+    });
+  };
+  draw();
+  return button;
+};
+
+RF.select = function (label, options, value, change) {
+  var select = RF.el('select.input', { 'aria-label': label });
+  var i;
+  for (i = 0; i < options.length; i++) { select.appendChild(RF.el('option', { value: options[i][0] }, options[i][1])); }
+  select.value = value;
+  select.onchange = function () { change(select.value); };
+  return select;
+};
+
+/* 20-browse.js */
+/* Home, catalog grids, search and My List. */
+
+/* The featured titles as a deck of covers. The one in front lights the page, and the others are one tap away. */
+RF.hero = function (cards) {
+  var at = 0, timer = null, i;
+  var text = RF.el('div.hero-text'), deck = RF.el('div.deck'), marks = RF.el('div.marks');
+  var box = RF.el('section.hero', { 'aria-label': 'Featured' }, [text, deck, marks]);
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function show(next) {
+    var c = cards[next], words = RF.el('div.rise'), k, place;
+    at = next;
+    RF.light(c.poster || c.backdrop, c.backdrop);
+    words.appendChild(RF.el(c.title.length > 24 ? 'h1.long' : 'h1', null, c.title));
+    words.appendChild(RF.facts(c));
+    if (c.synopsis) { words.appendChild(RF.el('p', null, c.synopsis)); }
+    words.appendChild(RF.el('div.btns', null, [
+      RF.link('a.btn.main', RF.watchPath(c.source_id, c.id) + '?play=1', {}, [RF.icon('play'), 'Play Now']),
+      RF.listButton(c, !!RF.listed[c.source_id + '|' + c.id])
+    ]));
+    RF.clear(text).appendChild(words);
+    for (k = 0; k < cards.length; k++) {
+      place = (k - at + cards.length) % cards.length;
+      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away');
+      if (marks.childNodes[k]) { marks.childNodes[k].className = k === at ? 'mark on' : 'mark'; }
+    }
+  }
+  function auto() {
+    clearInterval(timer);
+    if (cards.length < 2 || still) { return; }
+    timer = setInterval(function () {
+      /* Out of sight it would only cost the iPad work while you scroll. */
+      if (!document.hidden && window.pageYOffset < box.offsetHeight / 2) { show((at + 1) % cards.length); }
+    }, 9000);
+  }
+  function cover(c, k) {
+    var a = RF.link('a', RF.watchPath(c.source_id, c.id), { 'aria-label': c.title }, RF.picture(RF.sized(c.poster || c.backdrop, 480), c.title));
+    var open = a.onclick;
+    a.onclick = function (e) {
+      if (k === at) { return open.call(a, e); }
+      e.preventDefault();
+      show(k);
+      auto();
+      return false;
+    };
+    return a;
+  }
+  function mark(k) {
+    return RF.el('button.mark', { type: 'button', 'aria-label': 'Featured title ' + (k + 1), onclick: function () { show(k); auto(); } }, RF.el('i'));
+  }
+  for (i = 0; i < cards.length; i++) {
+    deck.appendChild(cover(cards[i], i));
+    if (cards.length > 1) { marks.appendChild(mark(i)); }
+  }
+  show(0);
+  auto();
+  box.stop = function () { clearInterval(timer); };
+  return box;
+};
+
+/* Where "View more" leads: the list of this type, narrowed to one source when the shelf has only one. */
+RF.shelfPath = function (items) {
+  var paths = { movie: '/movies', tv: '/tv', anime: '/anime' }, i;
+  for (i = 1; i < items.length; i++) {
+    if (items[i].media_type !== items[0].media_type) { return ''; }
+  }
+  return paths[items[0].media_type] + RF.query({ source: RF.shelfSource(items) });
+};
+
+/* The one source all items come from, or '' when there are several. */
+RF.shelfSource = function (items) {
+  var i;
+  for (i = 1; i < items.length; i++) { if (items[i].source_id !== items[0].source_id) { return ''; } }
+  return items.length ? items[0].source_id : '';
+};
+
+RF.listed = {};
+
+RF.loadListed = function (done) {
+  RF.get('/api/mylist', null, function (error, list) {
+    var i;
+    RF.listed = {};
+    for (i = 0; !error && i < list.length; i++) { RF.listed[list[i].source_id + '|' + list[i].item_id] = true; }
+    done();
+  });
+};
+
+RF.pages.home = function (root) {
+  var hero = null, tries = 0, timer = null, last = '';
+  /* The source is only worth naming where a row mixes several. */
+  function maker(mixed, ranked) {
+    return function (c, i) { return RF.card(c, mixed, ranked && i < 10 ? i + 1 : 0); };
+  }
+  function draw(home) {
+    var i, shelf, items, mixed, ranked, counted = false, note = [];
+    if (hero) { hero.stop(); hero = null; }
+    RF.clear(root);
+    root.className = home.hero.length ? 'page full' : 'page';
+    if (home.empty) {
+      root.appendChild(RF.el('div.welcome', null, [
+        RF.el('h1', null, 'No media connections yet'),
+        RF.el('p', null, 'Open Settings → Connections to add a local folder or connect a web source.'),
+        RF.link('a.btn.main', '/settings/connections', {}, 'Open Settings')
+      ]));
+      return;
+    }
+    if (home.hero.length) {
+      hero = RF.hero(home.hero);
+      root.appendChild(hero);
+    }
+    if (home.continue_watching.length) {
+      shelf = RF.shelf('Continue Watching', home.continue_watching, function (p) {
+        return RF.progressCard(p, function () {
+          if (!shelf.querySelector('.wide')) { root.removeChild(shelf); }
+        });
+      });
+      root.appendChild(shelf);
+    }
+    for (i = 0; i < home.shelves.length; i++) {
+      items = home.shelves[i].items;
+      mixed = RF.shelfSource(items) === '';
+      /* Numbers only where the site itself lists by popularity, and only once per page. */
+      ranked = !counted && !mixed && items.length > 9 && /trend|popular|top/i.test(home.shelves[i].title);
+      counted = counted || ranked;
+      root.appendChild(RF.shelf(home.shelves[i].title, items, maker(mixed, ranked), RF.shelfPath(items)));
+    }
+    for (i = 0; i < home.errors.length; i++) { note.push(home.errors[i].source + ': ' + home.errors[i].message); }
+    if (home.pending.length) { root.appendChild(RF.loading('Waiting for ' + home.pending.join(', '))); }
+    if (note.length) { root.appendChild(RF.el('div.wrap', null, RF.el('div.note', null, note.join('  '))));}
+    if (!home.shelves.length && !home.pending.length && !note.length) {
+      root.appendChild(RF.el('div.empty', null, 'Your sources are connected but have nothing to show yet.'));
+    }
+  }
+  var load = RF.live(function () {
+    RF.get('/api/home', null, RF.live(function (error, home) {
+      if (error) {
+        root.className = 'page';
+        RF.clear(root).appendChild(RF.failure(error, load));
+        return;
+      }
+      /* Asking again while slow sources load must not restart the page when nothing is new. */
+      if (JSON.stringify(home) !== last) {
+        last = JSON.stringify(home);
+        draw(home);
+      }
+      tries++;
+      if (home.pending.length && tries < 8) { timer = setTimeout(load, 3000); }
+    }));
+  });
+  RF.leave = function () {
+    clearTimeout(timer);
+    if (hero) { hero.stop(); }
+  };
+  root.className = 'page full';
+  root.appendChild(RF.ghost('home'));
+  RF.loadListed(load);
+};
+
+RF.catalogPage = function (type, title) {
+  return function (root, route) {
+    var p = route.params;
+    var page = parseInt(p.page, 10) || 1;
+    var wrap = RF.el('div.wrap'), body = RF.el('div'), genreBox = RF.el('div'), sourceBox = RF.el('div');
+    function open(changes) {
+      var next = { source: p.source, genre: p.genre, sort: p.sort, page: '' }, key;
+      for (key in changes) { if (Object.prototype.hasOwnProperty.call(changes, key)) { next[key] = changes[key]; } }
+      RF.go('/' + route.name + RF.query(next));
+    }
+    wrap.appendChild(RF.el('h1.title', null, title));
+    wrap.appendChild(RF.el('div.filters', null, [
+      sourceBox, genreBox,
+      RF.el('div', null, RF.select('Sort', [['', 'Default order'], ['title', 'Title A–Z'], ['year', 'Newest year']], p.sort || '', function (v) { open({ sort: v }); }))
+    ]));
+    wrap.appendChild(body);
+    root.appendChild(wrap);
+    RF.get('/api/sources', null, RF.live(function (error, sources) {
+      var options = [['', 'All sources']], i;
+      for (i = 0; !error && i < sources.length; i++) { options.push([sources[i].id, sources[i].name]); }
+      sourceBox.appendChild(RF.select('Source', options, p.source || '', function (v) { open({ source: v, genre: '' }); }));
+    }));
+    var load = function () {
+      RF.clear(body).appendChild(RF.ghost('grid'));
+      RF.get('/api/catalog', { type: type, source: p.source, genre: p.genre, sort: p.sort, page: page }, RF.live(function (error, data) {
+        var genres = [['', 'All genres']], i;
+        RF.clear(body);
+        if (error) { body.appendChild(RF.failure(error, load)); return; }
+        for (i = 0; i < data.genres.length; i++) { genres.push([data.genres[i], data.genres[i]]); }
+        if (p.genre && data.genres.indexOf(p.genre) < 0) { genres.push([p.genre, p.genre]); }
+        RF.clear(genreBox);
+        if (genres.length > 1) { genreBox.appendChild(RF.select('Genre', genres, p.genre || '', function (v) { open({ genre: v }); })); }
+        for (i = 0; i < data.errors.length; i++) { body.appendChild(RF.el('div.note', null, data.errors[i].source + ': ' + data.errors[i].message)); }
+        if (data.items.length) {
+          RF.grid(body, data.items, !p.source);
+        } else {
+          body.appendChild(RF.el('div.empty', null, page > 1 ? 'Nothing on this page.' : 'Nothing here yet. Your sources list no ' + title.toLowerCase() + '.'));
+        }
+        if (page > 1 || data.has_more) {
+          body.appendChild(RF.el('div.pager', null, [
+            RF.el('button.btn', { type: 'button', disabled: page <= 1, onclick: function () { open({ page: page > 2 ? page - 1 : '' }); } }, 'Prev'),
+            RF.el('span', null, 'Page ' + page),
+            RF.el('button.btn', { type: 'button', disabled: !data.has_more, onclick: function () { open({ page: page + 1 }); } }, 'Next')
+          ]));
+        }
+      }));
+    };
+    load();
+  };
+};
+
+RF.pages.movies = RF.catalogPage('movie', 'Movies');
+RF.pages.tv = RF.catalogPage('tv', 'TV Shows');
+RF.pages.anime = RF.catalogPage('anime', 'Anime');
+
+RF.pages['my-list'] = function (root) {
+  var wrap = RF.el('div.wrap', null, RF.el('h1.title', { style: 'margin-bottom:16px' }, 'My List'));
+  root.appendChild(wrap);
+  RF.get('/api/mylist', null, RF.live(function (error, list) {
+    var cards = [], i;
+    if (error) { wrap.appendChild(RF.failure(error)); return; }
+    for (i = 0; i < list.length; i++) {
+      cards.push({ source_id: list[i].source_id, id: list[i].item_id, title: list[i].title, poster: list[i].poster_url, year: list[i].year, media_type: list[i].media_type });
+    }
+    if (cards.length) { RF.grid(wrap, cards, false); } else { wrap.appendChild(RF.el('div.empty', null, 'Tap "+ My List" on any title to keep it here.')); }
+  }));
+};
+
+/* Every source is asked separately, so fast ones show up without waiting for slow ones. */
+RF.pages.search = function (root, route) {
+  var query = route.params.q || '';
+  var chips = RF.el('div', { style: 'margin:14px 0 8px' }), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
+  var results = {}, names = {}, problems = [], waiting = 0, chosen = '', running = [];
+  if (document.activeElement !== RF.searchBox) { RF.searchBox.value = query; }
+  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title', null, 'Results for “' + query + '”'), chips, status, body]));
+  function chip(id, label) {
+    return RF.el('button.pill' + (chosen === id ? '.on' : ''), { type: 'button', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: function () { chosen = id; draw(); } }, label);
+  }
+  function draw() {
+    var id, all = [], more = true, i, total = 0;
+    for (id in results) { if (Object.prototype.hasOwnProperty.call(results, id)) { total += results[id].length; } }
+    RF.clear(chips).appendChild(chip('', 'All (' + total + ')'));
+    for (id in results) {
+      if (Object.prototype.hasOwnProperty.call(results, id) && results[id].length) { chips.appendChild(chip(id, names[id] + ' (' + results[id].length + ')')); }
+    }
+    if (chosen) {
+      all = results[chosen] || [];
+    } else {
+      for (i = 0; more; i++) {
+        more = false;
+        for (id in results) {
+          if (Object.prototype.hasOwnProperty.call(results, id) && results[id][i]) { all.push(results[id][i]); more = true; }
+        }
+      }
+    }
+    RF.clear(status).appendChild(document.createTextNode(waiting ? 'Searching ' + waiting + (waiting === 1 ? ' more source' : ' more sources') : problems.join('  ')));
+    RF.clear(body);
+    if (all.length) { RF.grid(body, all, !chosen); } else if (!waiting) { body.appendChild(RF.el('div.empty', null, 'Nothing found. Check the spelling or try fewer words.')); }
+  }
+  RF.leave = function () {
+    var i;
+    for (i = 0; i < running.length; i++) { running[i].abort(); }
+  };
+  RF.get('/api/sources', null, RF.live(function (error, sources) {
+    if (error) { body.appendChild(RF.failure(error)); return; }
+    waiting = sources.length;
+    sources.forEach(function (s) {
+      names[s.id] = s.name;
+      results[s.id] = [];
+      running.push(RF.get('/api/search', { q: query, source: s.id }, RF.live(function (problem, data) {
+        waiting--;
+        if (problem) {
+          if (problem.code !== 'unsupported') { problems.push(s.name + ': ' + problem.message); }
+        } else {
+          results[s.id] = data.items;
+        }
+        draw();
+      })));
+    });
+    draw();
+  }));
+};
+
+/* 30-watch.js */
+/* Title page with the player. iOS 10 has no MediaSource, so the <video> element plays HLS or MP4 by itself. */
+
+RF.pages.watch = function (root, route) {
+  var source = route.parts[1], item = route.parts[2];
+  var details = null, order = [], episode = null, streams = [], stream = null;
+  var mode = 'direct', audio = 0, dub = '', subtitle = -1, wantSeek = 0, tried = {};
+  var watched = {}, positions = {}, heart = null, checkTimer = null, video, streamRequest = null, matches = [], series = [];
+  var stage = RF.el('div.stage-in'), now = RF.el('div.now'), seasonBox = RF.el('section.seasons'), strip = RF.el('div.strip'), about = RF.el('div.about');
+  /* On wide screens the episodes stand beside the player, otherwise below. */
+  var drawer = RF.el('section.drawer'), layout = RF.el('div.watch', null, [
+    RF.el('div.watch-main', null, [RF.el('div.stage', null, stage), now, seasonBox, strip, about]), drawer
+  ]);
+
+  root.appendChild(layout);
+
+  /* ---- player ---- */
+
+  video = RF.el('video', { id: 'rf-player', controls: 'controls', playsinline: '', 'webkit-playsinline': '', preload: 'metadata' });
+
+  function message(children, picture) {
+    var box = stage.querySelector('.stage-msg');
+    if (box) { stage.removeChild(box); }
+    if (!children) { return; }
+    box = RF.el('div.stage-msg', null, [RF.el('div.veil'), RF.el('div.in', { role: 'status' }, children)]);
+    if (picture) { box.style.backgroundImage = 'url("' + picture + '")'; }
+    stage.appendChild(box);
+  }
+
+  function stopTranscode(sync) {
+    var xhr;
+    if (!sync) { RF.post('/api/transcode/stop', { client: RF.client }); return; }
+    /* The page is going away; iOS 10 has no sendBeacon, and only a synchronous request still gets out. */
+    try {
+      xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/transcode/stop', false);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify({ client: RF.client }));
+    } catch (e) { /* the server stops it after 45 seconds anyway */ }
+  }
+
+  function unload() {
+    clearTimeout(checkTimer);
+    video.pause();
+    while (video.firstChild) { video.removeChild(video.firstChild); }
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  function seek() {
+    if (!wantSeek || !(video.duration > 0)) { return; }
+    if (Math.abs(video.currentTime - wantSeek) > 4 && wantSeek < video.duration - 5) { video.currentTime = wantSeek; } else { wantSeek = 0; }
+  }
+
+  function showSubtitle() {
+    var i;
+    for (i = 0; i < video.textTracks.length; i++) { video.textTracks[i].mode = i === subtitle ? 'showing' : 'disabled'; }
+  }
+
+  function play(next, nextMode, at) {
+    var url, i, t, promise;
+    if (stream && mode === 'safe' && (next !== stream || nextMode !== 'safe')) { stopTranscode(); }
+    stream = next;
+    mode = nextMode;
+    wantSeek = at || 0;
+    message(null);
+    unload();
+    if (!video.parentNode) { stage.appendChild(video); }
+    url = mode === 'safe' ? stream.safe_url + RF.query({ client: RF.client, audio: audio, t: wantSeek ? Math.floor(wantSeek) : '' }) : stream.direct_url;
+    if (/\.m3u8/.test(url) && !video.canPlayType('application/vnd.apple.mpegurl')) {
+      message([RF.el('p', null, 'This browser cannot play HLS video. Open Rustflix in Safari, or in a current Chrome or Edge.')]);
+      return;
+    }
+    if (subtitle >= stream.subtitles.length) { subtitle = -1; }
+    for (i = 0; i < stream.subtitles.length; i++) {
+      t = stream.subtitles[i];
+      video.appendChild(RF.el('track', { kind: 'subtitles', src: t.url, label: t.label, srclang: t.language || 'en' }));
+    }
+    video.src = url;
+    video.load();
+    setTimeout(showSubtitle, 0);
+    promise = video.play();
+    /* Without a fresh tap iOS refuses to start; its own play button is visible then. */
+    if (promise && promise['catch']) { promise['catch'](function () {}); }
+    controls();
+  }
+
+  function position() { return wantSeek || video.currentTime || 0; }
+
+  /* Direct playback failed: go to the safe mode by itself, once per stream. */
+  function recover(why) {
+    var failed = stream, usedMode = mode;
+    if (!failed) { return; }
+    if (usedMode === 'direct' && failed.safe_url && !tried[failed.id]) {
+      tried[failed.id] = true;
+      RF.toast(why + ' Switching to iPad 4 Safe mode.');
+      play(failed, 'safe', position());
+      return;
+    }
+    message([RF.el('div.spin'), 'Checking what went wrong']);
+    var url = usedMode === 'safe' ? failed.safe_url + RF.query({ client: RF.client, audio: audio }) : '/api/streams/' + failed.id + '/check';
+    RF.get(url, null, RF.live(function (error, data) {
+      if (stream !== failed) { return; }
+      var text = error ? error.message : (data && data.problem) || 'The video stopped with an error.';
+      message([
+        RF.el('p', null, text + (streams.length > 1 ? ' Try another server below.' : '')),
+        RF.el('button.btn', { type: 'button', onclick: function () { tried = {}; loadStreams(position()); } }, 'Try again')
+      ]);
+    }));
+  }
+
+  video.onloadedmetadata = seek;
+  video.oncanplay = seek;
+  video.onplaying = function () {
+    seek();
+    clearTimeout(checkTimer);
+    /* Sound without a picture means the video codec is not supported. */
+    checkTimer = setTimeout(function () {
+      if (mode === 'direct' && !video.paused && video.videoWidth === 0) { recover('No picture.'); }
+    }, 4000);
+  };
+  video.onerror = function () {
+    if (video.getAttribute('src')) { recover('This stream does not play directly.'); }
+  };
+
+  /* ---- progress ---- */
+
+  function label() {
+    if (!episode) { return null; }
+    /* Where every season is a title of its own, "S1" would contradict "Season 2" in the name. */
+    var place = episode.season === 0 ? 'Special ' : details.seasons.length > 1 ? 'S' + episode.season + ' E' : 'Episode ';
+    return place + episode.number + (episode.title ? ' · ' + episode.title : '');
+  }
+
+  function progressBody(at, length, completed) {
+    var c = details, picture = (episode && episode.thumbnail) || c.backdrop || c.poster;
+    return {
+      source_id: source, item_id: item, episode_id: episode ? episode.id : '', episode_label: label(), title: c.title,
+      poster_url: picture ? picture.replace('w=1280', 'w=480') : null, media_type: c.media_type,
+      position_secs: at, duration_secs: length, completed: completed
+    };
+  }
+
+  function save(sync) {
+    var length = video.duration, at = video.currentTime, body, xhr;
+    /* Live channels have no end and nothing to resume. */
+    if (!details || !stream || wantSeek || !(length > 0) || length === Infinity || at < 5) { return; }
+    body = progressBody(at, length, video.ended);
+    positions[body.episode_id] = at;
+    if (length > 60 && at >= length * 0.93) { markWatched(body.episode_id); }
+    if (sync) {
+      try {
+        xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/progress', false);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send(JSON.stringify(body));
+      } catch (e) { /* the last heartbeat is at most 10 seconds old */ }
+    } else {
+      RF.post('/api/progress', body);
+    }
+  }
+
+  function markWatched(id) {
+    if (watched[id]) { return; }
+    watched[id] = true;
+    if (id) { drawEpisodes(); }
+  }
+
+  heart = setInterval(function () { if (!video.paused) { save(); } }, 10000);
+  video.onpause = function () { save(); };
+  video.onended = function () {
+    var next = neighbour(1);
+    save();
+    if (next) {
+      /* Continue Watching then offers the next episode. */
+      choose(next, true);
+      RF.post('/api/progress', progressBody(0, 0, false));
+    }
+  };
+
+  function leaving() {
+    save(true);
+    if (mode === 'safe' && stream) { stopTranscode(true); }
+  }
+  window.addEventListener('pagehide', leaving, false);
+
+  /* ---- controls below the player ---- */
+
+  function line(name, pills) {
+    var box = RF.el('div.opts'), i;
+    for (i = 0; i < pills.length; i++) { if (pills[i]) { box.appendChild(pills[i]); } }
+    return RF.el('div.strip-line', null, [RF.el('span.label', null, name), box]);
+  }
+
+  function pill(text, on, action) {
+    return RF.el('button.pill' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: action }, text);
+  }
+
+  function kinds() {
+    var found = {}, i;
+    for (i = 0; i < streams.length; i++) { if (streams[i].audio) { found[streams[i].audio] = true; } }
+    return found.sub && found.dub ? ['sub', 'dub'] : [];
+  }
+
+  function drawNow() {
+    var next = neighbour(1);
+    RF.clear(now);
+    now.appendChild(RF.el('div.now-text', null, [RF.el('h1', null, details.title), RF.facts(details, label())]));
+    now.appendChild(RF.el('div.btns', null, [
+      RF.listButton(details, details.in_my_list),
+      next ? RF.el('button.btn', { type: 'button', onclick: function () { choose(next, true); } }, ['Next Episode', RF.icon('right')]) : null
+    ]));
+  }
+
+  function controls() {
+    var servers = [], modes = [], subs = [], tracks = [], i, both = kinds();
+    RF.clear(strip);
+    if (!details) { return; }
+    streams.forEach(function (s) {
+      if (both.length && dub && s.audio && s.audio !== dub) { return; }
+      var name = s.label + (s.quality && s.label.indexOf(s.quality) < 0 ? ' ' + s.quality : '');
+      servers.push(pill(name, s === stream, function () { start(s, position()); }));
+    });
+    for (i = 0; i < matches.length; i++) {
+      servers.push(RF.link('a.pill', RF.watchPath(matches[i].source_id, matches[i].item_id), {}, 'On ' + matches[i].source_name));
+    }
+    if (servers.length) { strip.appendChild(line('Server', servers)); }
+    if (stream) {
+      if (stream.direct_url) {
+        modes.push(pill('Direct Proxy (Fast)', mode === 'direct', function () { if (mode !== 'direct') { tried[stream.id] = true; play(stream, 'direct', position()); } }));
+      }
+      if (stream.safe_url) {
+        modes.push(pill('iPad 4 Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
+      }
+      strip.appendChild(line('Playback', modes));
+      if (mode === 'safe' && stream.recommended === 'safe' && stream.reason) {
+        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the PC converts it while you watch.'));
+      }
+      if (stream.audio_tracks.length > 1 && stream.safe_url) {
+        stream.audio_tracks.forEach(function (t) {
+          tracks.push(pill(t.label, mode === 'safe' ? audio === t.index : t.index === 0, function () { audio = t.index; play(stream, 'safe', position()); }));
+        });
+        strip.appendChild(line('Sound', tracks));
+      }
+    }
+    if (both.length) {
+      strip.appendChild(line('Audio', both.map(function (k) {
+        return pill(k === 'dub' ? 'Dub' : 'Sub', (dub || (stream && stream.audio)) === k, function () {
+          var match = streams.filter(function (s) { return s.audio === k; })[0];
+          dub = k;
+          if (match) { start(match, position()); }
+        });
+      })));
+    }
+    if (stream && stream.subtitles.length) {
+      subs = [['-1', 'Off']];
+      for (i = 0; i < stream.subtitles.length; i++) { subs.push([String(i), stream.subtitles[i].label]); }
+      strip.appendChild(line('Subtitles', [RF.el('div.short', null, RF.select('Subtitles', subs, String(subtitle), function (v) {
+        subtitle = parseInt(v, 10);
+        RF.store.set('rf-sub', subtitle >= 0 ? (stream.subtitles[subtitle].language || '') : '');
+        showSubtitle();
+      }))]));
+    }
+  }
+
+  /* ---- streams ---- */
+
+  function start(s, at) {
+    var preferred = (RF.settings && RF.settings.playback_mode) || 'auto', wanted;
+    wanted = preferred === 'auto' ? s.recommended : preferred;
+    if (wanted === 'safe' && !s.safe_url) { wanted = 'direct'; }
+    if (wanted === 'direct' && !s.direct_url) { wanted = 'safe'; }
+    if (!s.direct_url && !s.safe_url) {
+      stream = s;
+      unload();
+      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. Install FFmpeg on the PC to watch it.')]);
+      controls();
+      return;
+    }
+    if (s !== stream) { audio = 0; }
+    play(s, wanted, at);
+  }
+
+  function pickSubtitle(s) {
+    var language = RF.store.get('rf-sub'), i;
+    subtitle = -1;
+    for (i = 0; language && i < s.subtitles.length; i++) { if (s.subtitles[i].language === language) { subtitle = i; return; } }
+  }
+
+  function loadStreams(at) {
+    if (streamRequest) { streamRequest.abort(); }
+    if (stream) { unload(); }
+    streams = [];
+    stream = null;
+    message([RF.el('div.spin'), 'Finding streams. Some sites take up to 20 seconds.']);
+    controls();
+    streamRequest = RF.get('/api/streams', { source: source, item: item, episode: episode ? episode.id : '' }, RF.live(function (error, list) {
+      streamRequest = null;
+      if (error) {
+        message([RF.el('p', null, error.message), RF.el('button.btn', { type: 'button', onclick: function () { loadStreams(at); } }, 'Try again')]);
+        controls();
+        return;
+      }
+      streams = list;
+      var first = list.filter(function (s) { return dub && s.audio === dub; })[0] || list[0];
+      pickSubtitle(first);
+      start(first, at);
+    }));
+  }
+
+  /* ---- episodes ---- */
+
+  function neighbour(step) {
+    var i;
+    for (i = 0; episode && i < order.length; i++) { if (order[i] === episode) { return order[i + step] || null; } }
+    return null;
+  }
+
+  function resumeAt() {
+    var id = episode ? episode.id : '';
+    return watched[id] ? 0 : positions[id] || 0;
+  }
+
+  function idle() {
+    var at = resumeAt();
+    message(RF.el('button.start', { type: 'button', onclick: function () { loadStreams(resumeAt()); } }, [
+      RF.el('span.disc', null, RF.icon('play')), RF.el('span', null, at > 5 ? 'Resume at ' + RF.time(at) : 'Play' + (episode ? ' ' + label() : ''))
+    ]), details.backdrop || RF.sized(details.poster, 64));
+  }
+
+  function choose(next, startNow) {
+    save();
+    episode = next;
+    season = next.season;
+    range = Math.floor(inSeason().indexOf(next) / 60);
+    tried = {};
+    history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
+    drawNow();
+    drawSeasons();
+    drawEpisodes();
+    if (startNow) { loadStreams(resumeAt()); }
+  }
+
+  var season = 1, range = 0;
+
+  function inSeason() { return order.filter(function (e) { return e.season === season; }); }
+
+  /* `go` is the address of another title, or what to do for a season inside this one. */
+  function seasonCard(name, picture, on, go) {
+    var inner = [picture ? RF.el('img', { src: picture, alt: '', onerror: function () { this.style.visibility = 'hidden'; } }) : null, RF.el('b', null, name)];
+    var attrs = { 'aria-current': on ? 'true' : null }, spec = on ? '.season.on' : '.season';
+    if (typeof go === 'string') { return RF.link('a' + spec, go, attrs, inner); }
+    attrs.type = 'button';
+    attrs.onclick = go;
+    return RF.el('button' + spec, attrs, inner);
+  }
+
+  /* Some sources keep all seasons in one title; many list each season, OVA and film as a title of its own. */
+  function drawSeasons() {
+    var row = RF.el('div.row'), head = RF.el('div.shelf-head', null, [RF.el('h2', null, 'Seasons'), RF.arrow(row, 'Seasons', -1), RF.arrow(row, 'Seasons', 1)]);
+    var old = seasonBox.querySelector('.row'), at = old ? old.scrollLeft : 0, on, left;
+    if (details.seasons.length > 1) {
+      details.seasons.forEach(function (s) {
+        var first = s.episodes[0];
+        row.appendChild(seasonCard(s.title, (first && first.thumbnail) || details.poster, s.number === season, function () {
+          season = s.number;
+          range = 0;
+          drawSeasons();
+          drawEpisodes();
+          /* Below the player on the iPad, so bring them into view. */
+          if (drawer.offsetTop > seasonBox.offsetTop) { window.scrollTo(0, drawer.offsetTop - 84); }
+        }));
+      });
+    } else {
+      series.forEach(function (e) { row.appendChild(seasonCard(e.label, e.poster, e.current, RF.watchPath(source, e.item_id))); });
+    }
+    RF.clear(seasonBox);
+    if (row.childNodes.length < 2) { return; }
+    seasonBox.appendChild(head);
+    seasonBox.appendChild(row);
+    if (row.scrollWidth <= row.clientWidth + 4) { head.className += ' fits'; } else { RF.pull(row); }
+    on = row.querySelector('.on');
+    /* The row stays where it was, unless the open season would be out of sight. */
+    left = on ? on.offsetLeft - row.offsetLeft : at;
+    row.scrollLeft = on && (left < at || left + on.offsetWidth > at + row.clientWidth) ? left - 60 : at;
+  }
+
+  function drawEpisodes() {
+    var list, head, grid, ranges = [], i;
+    RF.clear(drawer);
+    if (!details || !details.seasons.length) { return; }
+    list = inSeason();
+    head = RF.el('div.ep-head', null, RF.el('h2', null, 'Episodes'));
+    if (list.length > 60) {
+      for (i = 0; i * 60 < list.length; i++) { ranges.push([String(i), list[i * 60].number + '–' + list[Math.min(list.length, (i + 1) * 60) - 1].number]); }
+      head.appendChild(RF.el('div', { style: 'margin-right:10px' }, RF.select('Episode range', ranges, String(range), function (v) { range = parseInt(v, 10); drawEpisodes(); })));
+      list = list.slice(range * 60, (range + 1) * 60);
+    }
+    grid = RF.el('div.eps');
+    list.forEach(function (e) {
+      var name = 'Episode ' + e.number, state = watched[e.id] ? 'Watched' : positions[e.id] > 5 ? 'Stopped at ' + RF.time(positions[e.id]) : '';
+      grid.appendChild(RF.el('button.ep' + (e === episode ? '.on' : ''), {
+        type: 'button', 'aria-label': [name, e.title, state].filter(function (x) { return !!x; }).join(', '), 'aria-current': e === episode ? 'true' : null,
+        onclick: function () { choose(e, true); window.scrollTo(0, 0); }
+      }, RF.el('span.ep-in' + (e.thumbnail ? '.pic' : ''), null, [
+        e.thumbnail ? RF.el('img', { src: e.thumbnail, alt: '', onerror: function () { this.style.visibility = 'hidden'; } }) : RF.el('span.no', null, e.number),
+        RF.el('span.ep-text', null, [RF.el('b', null, e.title || name), RF.el('em', null, e.title && e.thumbnail ? name + (state ? ' · ' + state : '') : state)]),
+        watched[e.id] ? RF.el('i.tick', null, RF.icon('check')) : null
+      ])));
+    });
+    drawer.appendChild(head);
+    drawer.appendChild(grid);
+    /* Beside the player the list scrolls by itself; show where we are. */
+    if (grid.scrollHeight > grid.clientHeight + 4 && grid.querySelector('.on')) { grid.scrollTop = grid.querySelector('.on').offsetTop - 90; }
+  }
+
+  /* ---- title information ---- */
+
+  function drawAbout() {
+    var genres = RF.el('div'), text = RF.el('div.about-text'), i;
+    for (i = 0; i < details.genres.length; i++) { genres.appendChild(RF.el('span.tag', null, details.genres[i])); }
+    if (details.synopsis) { text.appendChild(RF.el('p', null, details.synopsis)); }
+    if (details.genres.length) { text.appendChild(genres); }
+    if (details.cast.length) { text.appendChild(RF.el('p.muted', null, 'With ' + details.cast.join(', '))); }
+    RF.clear(about);
+    if (text.firstChild) {
+      about.appendChild(RF.el('div.about-side', null, RF.picture(details.poster, details.title)));
+      about.appendChild(text);
+    }
+    if (details.related.length) {
+      root.appendChild(RF.shelf('More from ' + details.source_name, details.related, function (c) { return RF.card(c, false); }));
+    }
+  }
+
+  function keys(e) {
+    var tag = document.activeElement ? document.activeElement.tagName : '';
+    if (!stream || /INPUT|SELECT|TEXTAREA|BUTTON|A|VIDEO/.test(tag) || e.ctrlKey || e.metaKey) { return; }
+    if (e.keyCode === 32) { if (video.paused) { video.play(); } else { video.pause(); } }
+    else if (e.keyCode === 37) { video.currentTime = Math.max(0, video.currentTime - 10); }
+    else if (e.keyCode === 39) { video.currentTime = video.currentTime + 10; }
+    else if (e.keyCode === 78 && neighbour(1)) { choose(neighbour(1), true); }
+    else { return; }
+    e.preventDefault();
+  }
+  document.addEventListener('keydown', keys, false);
+
+  RF.leave = function () {
+    save();
+    clearInterval(heart);
+    clearTimeout(checkTimer);
+    window.removeEventListener('pagehide', leaving, false);
+    document.removeEventListener('keydown', keys, false);
+    if (streamRequest) { streamRequest.abort(); }
+    if (mode === 'safe' && stream) { stopTranscode(); }
+    stream = null;
+    video.onerror = null;
+    unload();
+  };
+
+  function open() {
+    message([RF.el('div.spin'), 'Loading']);
+    RF.get('/api/details', { source: source, item: item }, RF.live(function (error, data) {
+      var i, j, p, wanted, last;
+      if (error) { message(null); RF.clear(about).appendChild(RF.failure(error, open)); return; }
+      details = data;
+      document.title = data.title + ' – Rustflix';
+      for (i = 0; i < data.seasons.length; i++) {
+        for (j = 0; j < data.seasons[i].episodes.length; j++) {
+          data.seasons[i].episodes[j].season = data.seasons[i].number;
+          order.push(data.seasons[i].episodes[j]);
+        }
+      }
+      for (i = 0; i < data.progress.length; i++) {
+        p = data.progress[i];
+        positions[p.episode_id] = p.position_secs;
+        if (p.completed) { watched[p.episode_id] = true; }
+      }
+      wanted = route.params.ep || (data.progress[0] ? data.progress[0].episode_id : '');
+      for (i = 0; i < order.length; i++) { if (order[i].id === wanted) { episode = order[i]; } }
+      if (!episode && order.length) { episode = order[0]; }
+      /* Finished the last one? Offer the one after it. */
+      last = episode && watched[episode.id] && !route.params.ep ? neighbour(1) : null;
+      if (last) { episode = last; }
+      if (episode) { season = episode.season; range = Math.floor(inSeason().indexOf(episode) / 60); }
+      RF.light(data.poster || data.backdrop);
+      if (!order.length) { layout.className = 'watch solo'; }
+      drawNow();
+      drawSeasons();
+      drawAbout();
+      drawEpisodes();
+      controls();
+      if (route.params.play) {
+        history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
+        loadStreams(resumeAt());
+      } else {
+        idle();
+      }
+      if (data.seasons.length < 2) {
+        RF.get('/api/seasons', { source: source, item: item }, RF.live(function (problem, found) {
+          if (!problem && found.length > 1) { series = found; drawSeasons(); }
+        }));
+      }
+      RF.get('/api/crossmatch', { source: source, title: data.title, year: data.year }, RF.live(function (problem, found) {
+        if (!problem && found.length) { matches = found; controls(); }
+      }));
+    }));
+  }
+  open();
+};
+
+/* 40-settings.js */
+/* Settings: Connections, Local Folders, Playback & iPad 4, Diagnostics. */
+
+RF.loadSettings = function (done) {
+  RF.get('/api/settings', null, function (error, data) {
+    if (!error) {
+      RF.settings = data;
+      window.rfShowErrors = data.debug_overlay;
+      RF.store.set('rf-debug', data.debug_overlay ? '1' : '');
+    }
+    done(error);
+  });
+};
+
+RF.pages.settings = function (root, route) {
+  var tab = route.parts[1] || 'connections';
+  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['playback', 'Playback & iPad 4'], ['diagnostics', 'Diagnostics']];
+  var body = RF.el('div'), bar = RF.el('div.subtabs'), i;
+  for (i = 0; i < tabs.length; i++) {
+    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, tabs[i][1]));
+  }
+  root.appendChild(RF.el('div.wrap', { style: 'max-width:1000px' }, [RF.el('h1.title', null, 'Settings'), bar, body]));
+  body.appendChild(RF.loading());
+  RF.loadSettings(RF.live(function (error) {
+    RF.clear(body);
+    if (error) { body.appendChild(RF.failure(error, function () { RF.render(); })); return; }
+    (RF.tabs[tab] || RF.tabs.connections)(body);
+  }));
+};
+
+RF.tabs = {};
+
+RF.field = function (label, input, hint) {
+  RF.fieldId = (RF.fieldId || 0) + 1;
+  if (!input.id) { input.id = 'f' + RF.fieldId; }
+  return RF.el('div.field', null, [RF.el('label', { 'for': input.id }, label), input, hint ? RF.el('div.hint', null, hint) : null]);
+};
+
+RF.checkbox = function (label, on, change) {
+  var box = RF.el('input', { type: 'checkbox', checked: !!on });
+  box.onchange = function () { if (change) { change(box.checked); } };
+  var row = RF.el('label.check', null, [box, RF.el('span', null, label)]);
+  row.box = box;
+  return row;
+};
+
+/* Runs a request with its button disabled, so a double tap does not send it twice. */
+RF.busy = function (button, text, work) {
+  var old = button.textContent;
+  button.disabled = true;
+  button.textContent = text;
+  work(function () {
+    button.disabled = false;
+    button.textContent = old;
+  });
+};
+
+/* A second tap confirms; iOS 10 shows confirm() poorly in home screen apps. */
+RF.confirmButton = function (label, question, action) {
+  var armed = false, button = RF.el('button.btn.small.danger', { type: 'button' }, label);
+  button.onclick = function () {
+    if (armed) { action(button); return; }
+    armed = true;
+    button.textContent = question;
+    setTimeout(function () { armed = false; button.textContent = label; }, 4000);
+  };
+  return button;
+};
+
+RF.parseHeaders = function (text) {
+  var out = {}, lines = text.split('\n'), i, at;
+  for (i = 0; i < lines.length; i++) {
+    at = lines[i].indexOf(':');
+    if (at > 0) { out[lines[i].slice(0, at).replace(/^\s+|\s+$/g, '')] = lines[i].slice(at + 1).replace(/^\s+|\s+$/g, ''); }
+  }
+  return out;
+};
+
+/* ---- Connections ---- */
+
+RF.tabs.connections = function (root) {
+  var list = RF.el('div'), top = RF.el('div'), work = RF.el('div');
+  root.appendChild(top);
+  root.appendChild(work);
+  root.appendChild(list);
+
+  function gate() {
+    var ok = RF.checkbox('I understand and add external sources at my own risk.', false, function (on) { button.disabled = !on; });
+    var button = RF.el('button.btn.main', { type: 'button', disabled: true }, 'Accept and continue');
+    button.onclick = function () {
+      RF.post('/api/connections/accept-risk', {}, function (error, data) {
+        if (error) { RF.toast(error.message); return; }
+        RF.settings.risk_accepted = data.risk_accepted;
+        head();
+      });
+    };
+    return RF.el('section.panel', null, [
+      RF.el('h2', null, 'Add external sources at your own risk'),
+      RF.el('p', null, 'Rustflix comes without any content, websites or streams. Websites and APIs you connect are your own choice and responsibility: only add sources you are allowed to use.'),
+      RF.el('p', null, 'All requests are made by this PC, from your internet connection. Local folders do not need this step.'),
+      ok, RF.el('div', { style: 'margin-top:12px' }, button)
+    ]);
+  }
+
+  function head() {
+    RF.clear(top);
+    if (!RF.settings.risk_accepted) { top.appendChild(gate()); return; }
+    top.appendChild(RF.el('div.btns', null, [
+      RF.el('button.btn.main', { type: 'button', onclick: add }, [RF.icon('plus'), 'Add Connection']),
+      RF.el('button.btn', { type: 'button', onclick: importForm }, 'Import blueprint')
+    ]));
+  }
+
+  function health(status) {
+    var kind = !status ? '' : status.indexOf('Online') === 0 ? '.ok' : status === 'Needs Sniffer' ? '.warn' : '.bad';
+    return RF.el('span.health' + kind, null, status || 'Not tested yet');
+  }
+
+  function draw() {
+    RF.get('/api/connections', null, RF.live(function (error, rows) {
+      RF.clear(list);
+      if (error) { list.appendChild(RF.failure(error, draw)); return; }
+      if (!rows.length) {
+        list.appendChild(RF.el('div.empty', null, RF.settings.risk_accepted ? 'No connections yet. Add a website, a Stremio add-on, an M3U playlist or a JSON API.' : 'No connections yet.'));
+      }
+      rows.forEach(function (c) { list.appendChild(row(c)); });
+    }));
+  }
+
+  function row(c) {
+    var names = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
+    var pill = RF.el('div', null, health(c.last_status));
+    var enabled = RF.checkbox('On', c.enabled, function (on) {
+      RF.request('PUT', '/api/connections/' + c.id, { enabled: on }, function (error) { RF.toast(error ? error.message : c.name + (on ? ' is on' : ' is off')); });
+    });
+    var test = RF.el('button.btn.small', { type: 'button' }, 'Re-test');
+    test.onclick = function () {
+      RF.busy(test, 'Testing', function (done) {
+        RF.post('/api/connections/' + c.id + '/check', {}, function (error, data) {
+          done();
+          RF.clear(pill).appendChild(health(error ? 'Error: ' + error.message : data.status));
+        });
+      });
+    };
+    return RF.el('section.panel', null, [
+      RF.el('div.conn', null, [
+        RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (names[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
+        RF.el('div', { style: 'margin-right:14px' }, enabled),
+        RF.el('div.btns', null, [
+          test,
+          RF.el('button.btn.small', { type: 'button', onclick: function () { editor({ id: c.id, kind: c.kind, name: c.name, blueprint: c.blueprint, notes: [] }); window.scrollTo(0, 0); } }, 'Edit'),
+          RF.el('button.btn.small', { type: 'button', onclick: function () { exportForm(c); window.scrollTo(0, 0); } }, 'Export'),
+          RF.confirmButton('Delete', 'Tap again to delete', function () {
+            RF.request('DELETE', '/api/connections/' + c.id, null, function (error) { if (error) { RF.toast(error.message); } else { draw(); } });
+          })
+        ])
+      ])
+    ]);
+  }
+
+  function close() { RF.clear(work); }
+
+  function exportForm(c) {
+    RF.get('/api/connections/' + c.id + '/export', null, function (error, data) {
+      if (error) { RF.toast(error.message); return; }
+      var text = RF.el('textarea.input', { readonly: 'readonly', value: JSON.stringify(data, null, 2), spellcheck: 'false' });
+      RF.clear(work).appendChild(RF.el('section.panel', null, [
+        RF.el('h2', null, 'Export ' + c.name),
+        RF.el('p', null, 'Copy this text to share or back up the connection. Cookies and access keys are left out.'),
+        RF.field('Blueprint', text),
+        RF.el('div.btns', null, [
+          RF.el('button.btn', { type: 'button', onclick: function () { text.focus(); text.setSelectionRange(0, text.value.length); } }, 'Select all'),
+          RF.el('a.btn', { href: '/api/connections/' + c.id + '/export', download: '' }, 'Download file'),
+          RF.el('button.btn', { type: 'button', onclick: close }, 'Close')
+        ])
+      ]));
+    });
+  }
+
+  function importForm() {
+    var text = RF.el('textarea.input', { spellcheck: 'false', autocapitalize: 'off', placeholder: '{ "rustflix_connection": 1, ... }' });
+    var file = RF.el('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Blueprint file' });
+    file.onchange = function () {
+      var reader = new FileReader();
+      reader.onload = function () { text.value = reader.result; };
+      if (file.files[0]) { reader.readAsText(file.files[0]); }
+    };
+    RF.clear(work).appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, 'Import a blueprint'),
+      RF.el('p', null, 'Paste an exported connection or choose its file. You can test it before saving.'),
+      RF.field('Blueprint', text), RF.el('div.field', null, file),
+      RF.el('div.btns', null, [
+        RF.el('button.btn.main', { type: 'button', onclick: function () {
+          var data;
+          try { data = JSON.parse(text.value); } catch (e) { RF.toast('This is not valid JSON.'); return; }
+          if (!data.blueprint) { data = { kind: 'site', name: data.display_name || '', blueprint: data }; }
+          editor({ kind: data.kind || 'site', name: data.name || '', blueprint: data.blueprint, notes: [] });
+        } }, 'Continue'),
+        RF.el('button.btn', { type: 'button', onclick: close }, 'Cancel')
+      ])
+    ]));
+  }
+
+  function add() {
+    var kind = 'auto', report = RF.el('div');
+    var url = RF.el('input.input', { type: 'url', placeholder: 'https://example.com', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var headers = RF.el('textarea.input', { style: 'min-height:80px', placeholder: 'Referer: https://example.com/', spellcheck: 'false', autocapitalize: 'off' });
+    var lan = RF.checkbox('Allow LAN addresses (only for a server in your own home)', false);
+    var button = RF.el('button.btn.main', { type: 'submit' }, 'Inspect & Build API');
+    var type = RF.select('Type', [['auto', 'Detect automatically'], ['site', 'Website or JSON API'], ['stremio', 'Stremio add-on (manifest.json)'], ['m3u', 'M3U playlist']], kind, function (v) { kind = v; });
+    var form = RF.el('form', null, [
+      RF.field('Address', url, 'A website, a manifest.json, an .m3u playlist or a JSON API.'),
+      RF.field('Type', type),
+      RF.field('Extra headers (optional)', headers, 'One per line, for example Referer, User-Agent or Cookie.'),
+      lan,
+      RF.el('div.btns', { style: 'margin-top:12px' }, [button, RF.el('button.btn', { type: 'button', onclick: close }, 'Cancel')])
+    ]);
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      if (!url.value) { url.focus(); return; }
+      RF.clear(report);
+      RF.busy(button, 'Inspecting', function (done) {
+        RF.post('/api/connections/inspect', { url: url.value, headers: RF.parseHeaders(headers.value), allow_private_network: lan.box.checked }, RF.live(function (error, data) {
+          done();
+          var draft = { kind: kind === 'auto' ? 'site' : kind, name: '', notes: [], blueprint: { version: 1, base_url: url.value, display_name: '', media_types: ['movie', 'tv'], headers: RF.parseHeaders(headers.value), allow_private_network: lan.box.checked } };
+          if (error) {
+            report.appendChild(RF.el('div.note', { role: 'alert', style: 'margin-top:12px' }, error.message));
+            report.appendChild(RF.el('button.btn.small', { type: 'button', onclick: function () { editor(draft); } }, 'Fill in by hand'));
+            return;
+          }
+          if (kind !== 'auto' && kind !== data.kind) { data.notes.unshift('This looks like a different type than the one you chose, so the detected type is used.'); }
+          editor(data);
+        }));
+      });
+    };
+    RF.clear(work).appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a connection'), form, report]));
+    url.focus();
+  }
+
+  /* Blueprint editor with the Live Test Console. */
+  function editor(draft) {
+    var name = RF.el('input.input', { type: 'text', value: draft.name || '', maxlength: '60' });
+    var text = RF.el('textarea.input', { spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', value: JSON.stringify(draft.blueprint, null, 2) });
+    var query = RF.el('input.input', { type: 'text', value: 'love' });
+    var item = RF.el('input.input', { type: 'text', autocapitalize: 'off', autocorrect: 'off', placeholder: 'Filled in by Test Home' });
+    var episode = RF.el('input.input', { type: 'text', autocapitalize: 'off', autocorrect: 'off', placeholder: 'Filled in by Test Details' });
+    var out = RF.el('pre.console', { role: 'log' }, 'Run a test to see what the blueprint extracts.');
+    var notes = RF.el('ul.notes'), preview = RF.el('div'), i, saveButton;
+    for (i = 0; i < draft.notes.length; i++) { notes.appendChild(RF.el('li', null, draft.notes[i])); }
+    if (draft.preview && draft.preview.length) {
+      preview.appendChild(RF.shelf('Preview', draft.preview, function (c) {
+        return RF.el('div.card', null, [RF.picture(c.poster, c.title), RF.el('span.name', null, c.title), RF.el('span.sub', null, c.id)]);
+      }));
+    }
+
+    function read() {
+      try { return JSON.parse(text.value); } catch (e) { RF.toast('The blueprint is not valid JSON: ' + e.message); return null; }
+    }
+
+    function print(line) { RF.clear(out).appendChild(document.createTextNode(line)); }
+
+    function many(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+    function summary(action, data) {
+      var first, titles = 0, k;
+      if (action === 'home') {
+        for (k = 0; k < data.shelves.length; k++) { titles += data.shelves[k].items.length; }
+        first = data.shelves[0] && data.shelves[0].items[0];
+        if (first) { item.value = first.id; episode.value = ''; }
+        return many(titles, 'title') + ' in ' + data.shelves.length + (data.shelves.length === 1 ? ' shelf' : ' shelves');
+      }
+      if (action === 'search') {
+        if (data.items[0]) { item.value = data.items[0].id; episode.value = ''; }
+        return many(data.items.length, 'result');
+      }
+      if (action === 'details') {
+        first = data.seasons[0] && data.seasons[0].episodes[0];
+        episode.value = first ? first.id : '';
+        return data.title + ', ' + many(data.seasons.length, 'season');
+      }
+      return many(data.length, 'stream');
+    }
+
+    function test(action, label) {
+      var button = RF.el('button.btn.small', { type: 'button' }, label);
+      button.onclick = function () {
+        var blueprint = read();
+        if (!blueprint) { return; }
+        if ((action === 'details' || action === 'stream') && !item.value) { RF.toast('Run Test Home first, or enter an item id.'); return; }
+        print('Running ' + label + '…');
+        RF.busy(button, 'Running', function (done) {
+          RF.post('/api/connections/test', { kind: draft.kind, blueprint: blueprint, action: action, query: query.value, item: item.value, episode: episode.value }, function (error, r) {
+            var json;
+            done();
+            if (error || !r.ok) { print('FAILED' + (r ? ' after ' + r.ms + ' ms' : '') + '\n' + (error ? error.message : r.message)); return; }
+            json = JSON.stringify(r.data, function (key, value) {
+              return value === null || value === '' || (value && value.length === 0) ? undefined : value;
+            }, 2);
+            /* A long text layer alone can make iPad 4 reload the page. */
+            print('OK in ' + r.ms + ' ms: ' + summary(action, r.data) + '\n\n' + (json.length > 12000 ? json.slice(0, 12000) + '\n… shortened' : json));
+          });
+        });
+      };
+      return button;
+    }
+
+    saveButton = RF.el('button.btn.main', { type: 'button' }, draft.id ? 'Save changes' : 'Save connection');
+    saveButton.onclick = function () {
+      var blueprint = read(), body;
+      if (!blueprint) { return; }
+      body = { kind: draft.kind, name: name.value, blueprint: blueprint };
+      RF.busy(saveButton, 'Saving', function (done) {
+        RF.request(draft.id ? 'PUT' : 'POST', '/api/connections' + (draft.id ? '/' + draft.id : ''), body, function (error) {
+          done();
+          if (error) { RF.toast(error.message); return; }
+          RF.toast('Connection saved');
+          close();
+          draw();
+          setTimeout(RF.live(draw), 4000);
+        });
+      });
+    };
+
+    RF.clear(work).appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, draft.id ? 'Edit ' + draft.name : 'New connection'),
+      notes, preview, RF.field('Name', name),
+      RF.field('Connection Blueprint', text, draft.kind === 'site' ? 'Every rule can be changed. The README lists all fields.' : 'This type only needs base_url and, if required, headers.'),
+      RF.el('h2', { style: 'margin:20px 0 10px' }, 'Live Test Console'),
+      RF.el('div.half', null, [
+        RF.el('div', null, RF.field('Search text', query)), RF.el('div', null, RF.field('Item id', item)), RF.el('div', null, RF.field('Episode id', episode))
+      ]),
+      RF.el('div.btns', null, [test('home', 'Test Home'), test('search', 'Test Search'), test('details', 'Test Details'), test('stream', 'Test Stream')]),
+      out,
+      RF.el('div.btns', { style: 'margin-top:16px' }, [saveButton, RF.el('button.btn', { type: 'button', onclick: close }, 'Cancel')])
+    ]));
+  }
+
+  head();
+  draw();
+};
+
+/* ---- Local folders ---- */
+
+RF.tabs.folders = function (root) {
+  var path = RF.el('input.input', { type: 'text', placeholder: 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  var name = RF.el('input.input', { type: 'text', maxlength: '60', placeholder: 'Folder name' });
+  var type = 'movie', list = RF.el('div'), picker = RF.el('div');
+  var button = RF.el('button.btn.main', { type: 'submit' }, 'Add folder');
+  var form = RF.el('form', null, [
+    RF.field('Folder on the PC', path, RF.settings.on_this_pc ? '' : 'Type the full path. Browsing folders works only on the PC itself.'),
+    picker,
+    RF.el('div.half', null, [
+      RF.el('div', null, RF.field('Contains', RF.select('Contains', [['movie', 'Movies'], ['tv', 'TV Shows'], ['anime', 'Anime']], type, function (v) { type = v; }))),
+      RF.el('div', null, RF.field('Name (optional)', name))
+    ]),
+    RF.el('div.btns', null, [button, RF.settings.on_this_pc ? RF.el('button.btn', { type: 'button', onclick: function () { browse(path.value); } }, 'Browse…') : null])
+  ]);
+
+  function browse(at) {
+    RF.get('/api/folders', { path: at }, function (error, data) {
+      var box = RF.el('div.pick');
+      if (error) {
+        if (at) { browse(''); } else { RF.toast(error.message); }
+        return;
+      }
+      path.value = data.path;
+      if (data.parent !== null) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(data.parent); } }, '‹ Back')); }
+      data.folders.forEach(function (f) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(f); } }, f.replace(/[\\\/]$/, '').split(/[\\\/]/).pop() || f)); });
+      RF.clear(picker).appendChild(box);
+    });
+  }
+
+  function draw() {
+    RF.get('/api/libraries', null, RF.live(function (error, rows) {
+      RF.clear(list);
+      if (error) { list.appendChild(RF.failure(error, draw)); return; }
+      rows.forEach(function (l) {
+        var scan = RF.el('button.btn.small', { type: 'button' }, 'Rescan');
+        scan.onclick = function () {
+          RF.busy(scan, 'Scanning', function (done) {
+            RF.post('/api/libraries/' + l.id + '/scan', {}, function (problem, now) {
+              done();
+              RF.toast(problem ? problem.message : now.item_count + ' videos found');
+              draw();
+            });
+          });
+        };
+        list.appendChild(RF.el('section.panel', null, RF.el('div.conn', null, [
+          RF.el('div.who', null, [RF.el('b', null, l.name), RF.el('span.muted', null, l.folder_path), RF.el('span.health', null, l.item_count + (l.item_count === 1 ? ' video' : ' videos'))]),
+          RF.el('div.btns', null, [scan, RF.confirmButton('Remove', 'Tap again. Files stay.', function () {
+            RF.request('DELETE', '/api/libraries/' + l.id, null, function (problem) { if (problem) { RF.toast(problem.message); } else { draw(); } });
+          })])
+        ])));
+      });
+    }));
+  }
+
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    if (!path.value) { path.focus(); return; }
+    RF.busy(button, 'Scanning', function (done) {
+      RF.post('/api/libraries', { folder_path: path.value, name: name.value, media_type: type }, function (error, l) {
+        done();
+        if (error) { RF.toast(error.message); return; }
+        RF.toast(l.item_count + ' videos found in ' + l.name);
+        path.value = '';
+        name.value = '';
+        RF.clear(picker);
+        draw();
+      });
+    });
+  };
+  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are read from the PC and never changed. Names like "Show S01E02" become series.'), form]));
+  root.appendChild(list);
+  draw();
+};
+
+/* ---- Playback ---- */
+
+RF.tabs.playback = function (root) {
+  var s = RF.settings, key, ffmpeg, browser, local = s.on_this_pc;
+  function send(change, text) {
+    RF.post('/api/settings', change, function (error) {
+      RF.toast(error ? error.message : text || 'Saved');
+      if (!error) { RF.loadSettings(function () {}); }
+    });
+  }
+  key = RF.el('input.input', { type: 'password', autocomplete: 'off', placeholder: s.tmdb_key_set ? 'A key is saved' : 'Paste your key' });
+  ffmpeg = RF.el('input.input', { type: 'text', value: s.ffmpeg_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
+  browser = RF.el('input.input', { type: 'text', value: s.browser_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
+  root.appendChild(RF.el('section.panel', null, [
+    RF.el('h2', null, 'Playback'),
+    RF.el('p', null, 'Automatic plays a stream directly when the iPad 4 can decode it, and lets the PC convert it otherwise.'),
+    RF.el('div.half', null, [
+      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use iPad 4 Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
+      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the PC'], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
+    ]),
+    RF.checkbox('Show JavaScript errors on screen', s.debug_overlay, function (on) { send({ debug_overlay: on }); })
+  ]));
+  root.appendChild(RF.el('section.panel', null, [
+    RF.el('h2', null, 'Artwork for local files'),
+    RF.el('p', null, 'With a free TMDB API key, posters and descriptions are looked up by title.'),
+    RF.field('TMDB API key', key),
+    RF.el('div.btns', null, [
+      RF.el('button.btn', { type: 'button', onclick: function () { if (key.value) { send({ tmdb_api_key: key.value }, 'Saved. Artwork is being looked up.'); key.value = ''; } } }, 'Save key'),
+      s.tmdb_key_set ? RF.el('button.btn', { type: 'button', onclick: function () { send({ tmdb_api_key: '' }, 'Key removed'); } }, 'Remove key') : null
+    ])
+  ]));
+  root.appendChild(RF.el('section.panel', null, [
+    RF.el('h2', null, 'Programs and network'),
+    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the PC itself.'),
+    RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
+    RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
+    RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs')),
+    local ? RF.checkbox('Answer devices outside the home network. There is no password, so anyone who finds the address can use Rustflix.', s.remote_access, function (on) { send({ remote_access: on }); }) : null
+  ]));
+};
+
+/* ---- Diagnostics ---- */
+
+RF.tabs.diagnostics = function (root) {
+  RF.get('/api/diagnostics', null, RF.live(function (error, d) {
+    var table = RF.el('table.kv'), rows, video = document.createElement('video'), i;
+    if (error) { root.appendChild(RF.failure(error)); return; }
+    rows = [
+      ['Rustflix', d.version], ['Address for the iPad', d.lan_url || 'The PC is not on a network'],
+      ['FFmpeg', d.ffmpeg ? d.ffmpeg_version + ', ' + d.ffmpeg : 'Not found'], ['Converts with', d.encoder + ' at ' + d.encoder_speed + '× real time, up to ' + d.transcode_height + 'p'],
+      ['Headless sniffer', d.browser || 'No Chrome, Edge or Brave found'], ['Conversions running', d.running_transcodes], ['Cache', d.cache_mb + ' MB'],
+      ['This browser', d.your_browser], ['Screen', window.innerWidth + ' × ' + window.innerHeight + ', scale ' + (window.devicePixelRatio || 1)],
+      ['HLS video', video.canPlayType('application/vnd.apple.mpegurl') ? 'Yes' : 'No'], ['H.264 High 4.1', video.canPlayType('video/mp4; codecs="avc1.640029, mp4a.40.2"') ? 'Yes' : 'No']
+    ];
+    for (i = 0; i < rows.length; i++) { table.appendChild(RF.el('tr', null, [RF.el('td', null, rows[i][0]), RF.el('td', null, String(rows[i][1]))])); }
+    root.appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, 'Status'), table,
+      RF.el('div.btns', { style: 'margin-top:14px' }, RF.el('button.btn', { type: 'button', onclick: function () {
+        RF.post('/api/cache/clear', {}, function (problem) { RF.toast(problem ? problem.message : 'Cache cleared'); });
+      } }, 'Clear cached pictures'))
+    ]));
+    root.appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, 'JavaScript errors'),
+      d.client_log.length ? RF.el('pre.console', null, d.client_log.join('\n')) : RF.el('p', { style: 'margin:0' }, 'None reported by any device since Rustflix started.')
+    ]));
+  }));
+};
+
+/* 90-start.js */
+/* Startup. */
+window.onpopstate = function () { RF.render(); };
+
+/* Focus rings only for keyboard users; on touch they would stick to tapped buttons. */
+document.addEventListener('keydown', function (e) {
+  if (e.keyCode === 9) { document.documentElement.className = 'keys'; }
+  if (e.keyCode === 191 && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    e.preventDefault();
+    RF.searchBox.focus();
+  }
+}, false);
+document.addEventListener('touchstart', function () { document.documentElement.className = ''; }, false);
+
+RF.loadSettings(function () { RF.render(); });
+
+}());

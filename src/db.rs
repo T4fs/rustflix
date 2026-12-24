@@ -1,0 +1,675 @@
+//! SQLite (WAL) persistence. Every query is tiny, so one connection behind a mutex is enough.
+
+use crate::error::{AppError, Result};
+use rusqlite::{Connection as Sqlite, OptionalExtension, Row, params};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
+use std::{
+    path::Path,
+    sync::{Mutex, MutexGuard},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+pub fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    blueprint_json TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    priority INTEGER NOT NULL DEFAULT 0,
+    last_status TEXT,
+    last_checked_at INTEGER,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS local_libraries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    folder_path TEXT NOT NULL UNIQUE,
+    media_type TEXT NOT NULL,
+    last_scanned_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS local_items (
+    id TEXT PRIMARY KEY,
+    library_id INTEGER NOT NULL REFERENCES local_libraries(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    group_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    episode_title TEXT,
+    season INTEGER,
+    episode INTEGER,
+    year INTEGER,
+    size INTEGER NOT NULL,
+    mtime INTEGER NOT NULL,
+    poster_path TEXT,
+    added_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS local_items_group ON local_items(library_id, group_key);
+CREATE TABLE IF NOT EXISTS local_meta (
+    library_id INTEGER NOT NULL REFERENCES local_libraries(id) ON DELETE CASCADE,
+    group_key TEXT NOT NULL,
+    meta_json TEXT NOT NULL,
+    PRIMARY KEY (library_id, group_key)
+);
+CREATE TABLE IF NOT EXISTS watch_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    episode_id TEXT NOT NULL DEFAULT '',
+    episode_label TEXT,
+    title TEXT NOT NULL,
+    poster_url TEXT,
+    media_type TEXT NOT NULL,
+    position_secs REAL NOT NULL DEFAULT 0,
+    duration_secs REAL NOT NULL DEFAULT 0,
+    completed INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (source_id, item_id, episode_id)
+);
+CREATE INDEX IF NOT EXISTS watch_progress_recent ON watch_progress(updated_at DESC);
+CREATE TABLE IF NOT EXISTS my_list (
+    source_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    poster_url TEXT,
+    media_type TEXT NOT NULL,
+    year INTEGER,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (source_id, item_id)
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL
+);
+";
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ConnectionRow {
+    pub id: i64,
+    pub name: String,
+    pub kind: String,
+    pub base_url: String,
+    pub blueprint: Value,
+    pub enabled: bool,
+    pub priority: i64,
+    pub last_status: Option<String>,
+    pub last_checked_at: Option<i64>,
+    pub created_at: i64,
+}
+
+impl ConnectionRow {
+    fn read(r: &Row) -> rusqlite::Result<Self> {
+        let blueprint: String = r.get("blueprint_json")?;
+        Ok(Self {
+            id: r.get("id")?,
+            name: r.get("name")?,
+            kind: r.get("kind")?,
+            base_url: r.get("base_url")?,
+            blueprint: serde_json::from_str(&blueprint).unwrap_or(Value::Null),
+            enabled: r.get("enabled")?,
+            priority: r.get("priority")?,
+            last_status: r.get("last_status")?,
+            last_checked_at: r.get("last_checked_at")?,
+            created_at: r.get("created_at")?,
+        })
+    }
+
+    pub fn source_id(&self) -> String {
+        format!("conn-{}", self.id)
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Library {
+    pub id: i64,
+    pub name: String,
+    pub folder_path: String,
+    pub media_type: String,
+    pub last_scanned_at: Option<i64>,
+    pub item_count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalItem {
+    pub id: String,
+    pub library_id: i64,
+    pub path: String,
+    /// Same for every episode of one series; unique for a movie.
+    pub group_key: String,
+    pub title: String,
+    pub episode_title: Option<String>,
+    pub season: Option<i32>,
+    pub episode: Option<i32>,
+    pub year: Option<i32>,
+    pub size: i64,
+    pub mtime: i64,
+    pub poster_path: Option<String>,
+    pub added_at: i64,
+}
+
+impl LocalItem {
+    fn read(r: &Row) -> rusqlite::Result<Self> {
+        Ok(Self {
+            id: r.get("id")?,
+            library_id: r.get("library_id")?,
+            path: r.get("path")?,
+            group_key: r.get("group_key")?,
+            title: r.get("title")?,
+            episode_title: r.get("episode_title")?,
+            season: r.get("season")?,
+            episode: r.get("episode")?,
+            year: r.get("year")?,
+            size: r.get("size")?,
+            mtime: r.get("mtime")?,
+            poster_path: r.get("poster_path")?,
+            added_at: r.get("added_at")?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Progress {
+    pub source_id: String,
+    pub item_id: String,
+    #[serde(default)]
+    pub episode_id: String,
+    #[serde(default)]
+    pub episode_label: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub poster_url: Option<String>,
+    pub media_type: String,
+    #[serde(default)]
+    pub position_secs: f64,
+    #[serde(default)]
+    pub duration_secs: f64,
+    #[serde(default)]
+    pub completed: bool,
+    #[serde(default)]
+    pub updated_at: i64,
+}
+
+impl Progress {
+    fn read(r: &Row) -> rusqlite::Result<Self> {
+        Ok(Self {
+            source_id: r.get("source_id")?,
+            item_id: r.get("item_id")?,
+            episode_id: r.get("episode_id")?,
+            episode_label: r.get("episode_label")?,
+            title: r.get("title")?,
+            poster_url: r.get("poster_url")?,
+            media_type: r.get("media_type")?,
+            position_secs: r.get("position_secs")?,
+            duration_secs: r.get("duration_secs")?,
+            completed: r.get("completed")?,
+            updated_at: r.get("updated_at")?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ListEntry {
+    pub source_id: String,
+    pub item_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub poster_url: Option<String>,
+    pub media_type: String,
+    #[serde(default)]
+    pub year: Option<i32>,
+    #[serde(default)]
+    pub added_at: i64,
+}
+
+pub struct Db {
+    conn: Mutex<Sqlite>,
+}
+
+impl Db {
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        Self::init(Sqlite::open(path)?)
+    }
+
+    pub fn open_in_memory() -> Result<Self> {
+        Self::init(Sqlite::open_in_memory()?)
+    }
+
+    fn init(conn: Sqlite) -> Result<Self> {
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        // `journal_mode` answers with the resulting mode ("memory" for in-memory databases).
+        conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))?;
+        conn.execute_batch("PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
+        conn.execute_batch(SCHEMA)?;
+        Ok(Self { conn: Mutex::new(conn) })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Sqlite> {
+        self.conn.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub fn journal_mode(&self) -> String {
+        self.lock().query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap_or_default()
+    }
+
+    // ---- settings -------------------------------------------------------------------------
+
+    pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
+        let raw: Option<String> = self
+            .lock()
+            .query_row("SELECT value_json FROM settings WHERE key = ?1", [key], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten();
+        raw.and_then(|v| serde_json::from_str(&v).ok())
+    }
+
+    pub fn set_setting<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
+        let json = serde_json::to_string(value)?;
+        self.lock().execute(
+            "INSERT INTO settings (key, value_json) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
+            params![key, json],
+        )?;
+        Ok(())
+    }
+
+    // ---- connections ----------------------------------------------------------------------
+
+    pub fn connections(&self) -> Result<Vec<ConnectionRow>> {
+        let db = self.lock();
+        let mut st = db.prepare("SELECT * FROM connections ORDER BY priority DESC, id")?;
+        let rows = st.query_map([], ConnectionRow::read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn connection(&self, id: i64) -> Result<ConnectionRow> {
+        self.lock()
+            .query_row("SELECT * FROM connections WHERE id = ?1", [id], ConnectionRow::read)
+            .optional()?
+            .ok_or_else(|| AppError::NotFound("This connection no longer exists".into()))
+    }
+
+    pub fn insert_connection(&self, name: &str, kind: &str, base_url: &str, blueprint: &Value) -> Result<i64> {
+        let db = self.lock();
+        db.execute(
+            "INSERT INTO connections (name, kind, base_url, blueprint_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![name, kind, base_url, blueprint.to_string(), now()],
+        )?;
+        Ok(db.last_insert_rowid())
+    }
+
+    pub fn update_connection(&self, c: &ConnectionRow) -> Result<()> {
+        self.lock().execute(
+            "UPDATE connections SET name = ?2, kind = ?3, base_url = ?4, blueprint_json = ?5, enabled = ?6, priority = ?7
+             WHERE id = ?1",
+            params![c.id, c.name, c.kind, c.base_url, c.blueprint.to_string(), c.enabled, c.priority],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_connection_status(&self, id: i64, status: &str) -> Result<()> {
+        self.lock().execute(
+            "UPDATE connections SET last_status = ?2, last_checked_at = ?3 WHERE id = ?1",
+            params![id, status, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_connection(&self, id: i64) -> Result<()> {
+        self.lock().execute("DELETE FROM connections WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    // ---- local libraries ------------------------------------------------------------------
+
+    pub fn libraries(&self) -> Result<Vec<Library>> {
+        let db = self.lock();
+        let mut st = db.prepare(
+            "SELECT l.*, (SELECT COUNT(*) FROM local_items i WHERE i.library_id = l.id) AS item_count
+             FROM local_libraries l ORDER BY l.id",
+        )?;
+        let rows = st
+            .query_map([], |r| {
+                Ok(Library {
+                    id: r.get("id")?,
+                    name: r.get("name")?,
+                    folder_path: r.get("folder_path")?,
+                    media_type: r.get("media_type")?,
+                    last_scanned_at: r.get("last_scanned_at")?,
+                    item_count: r.get("item_count")?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn library(&self, id: i64) -> Result<Library> {
+        self.libraries()?
+            .into_iter()
+            .find(|l| l.id == id)
+            .ok_or_else(|| AppError::NotFound("This folder is no longer in the library".into()))
+    }
+
+    pub fn insert_library(&self, name: &str, folder: &str, media_type: &str) -> Result<i64> {
+        let db = self.lock();
+        let exists: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM local_libraries WHERE folder_path = ?1)",
+            [folder],
+            |r| r.get(0),
+        )?;
+        if exists {
+            return Err(AppError::BadRequest("This folder is already in the library".into()));
+        }
+        db.execute(
+            "INSERT INTO local_libraries (name, folder_path, media_type) VALUES (?1, ?2, ?3)",
+            params![name, folder, media_type],
+        )?;
+        Ok(db.last_insert_rowid())
+    }
+
+    pub fn delete_library(&self, id: i64) -> Result<()> {
+        self.lock().execute("DELETE FROM local_libraries WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Replaces the library's contents with a fresh scan, keeping `added_at` for files already known.
+    pub fn replace_local_items(&self, library_id: i64, items: &[LocalItem]) -> Result<()> {
+        let mut db = self.lock();
+        let tx = db.transaction()?;
+        {
+            let mut known = std::collections::HashMap::new();
+            {
+                let mut st = tx.prepare("SELECT id, added_at FROM local_items WHERE library_id = ?1")?;
+                let rows = st.query_map([library_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+                for row in rows {
+                    let (id, added) = row?;
+                    known.insert(id, added);
+                }
+            }
+            tx.execute("DELETE FROM local_items WHERE library_id = ?1", [library_id])?;
+            let mut st = tx.prepare(
+                "INSERT OR REPLACE INTO local_items
+                 (id, library_id, path, group_key, title, episode_title, season, episode, year, size, mtime, poster_path, added_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            )?;
+            for i in items {
+                let added = known.get(&i.id).copied().unwrap_or(i.added_at);
+                st.execute(params![
+                    i.id, library_id, i.path, i.group_key, i.title, i.episode_title, i.season, i.episode, i.year,
+                    i.size, i.mtime, i.poster_path, added
+                ])?;
+            }
+            tx.execute("UPDATE local_libraries SET last_scanned_at = ?2 WHERE id = ?1", params![library_id, now()])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn local_items(&self, library_id: i64) -> Result<Vec<LocalItem>> {
+        let db = self.lock();
+        let mut st = db.prepare(
+            "SELECT * FROM local_items WHERE library_id = ?1
+             ORDER BY title COLLATE NOCASE, season, episode, path",
+        )?;
+        let rows = st.query_map([library_id], LocalItem::read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn local_item(&self, id: &str) -> Result<LocalItem> {
+        self.lock()
+            .query_row("SELECT * FROM local_items WHERE id = ?1", [id], LocalItem::read)
+            .optional()?
+            .ok_or_else(|| AppError::NotFound("This video is no longer in the library".into()))
+    }
+
+    pub fn local_meta(&self, library_id: i64) -> Result<std::collections::HashMap<String, Value>> {
+        let db = self.lock();
+        let mut st = db.prepare("SELECT group_key, meta_json FROM local_meta WHERE library_id = ?1")?;
+        let rows = st.query_map([library_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut out = std::collections::HashMap::new();
+        for row in rows {
+            let (k, v) = row?;
+            out.insert(k, serde_json::from_str(&v).unwrap_or(Value::Null));
+        }
+        Ok(out)
+    }
+
+    pub fn set_local_meta(&self, library_id: i64, group_key: &str, meta: &Value) -> Result<()> {
+        self.lock().execute(
+            "INSERT OR REPLACE INTO local_meta (library_id, group_key, meta_json) VALUES (?1, ?2, ?3)",
+            params![library_id, group_key, meta.to_string()],
+        )?;
+        Ok(())
+    }
+
+    // ---- watch progress -------------------------------------------------------------------
+
+    pub fn save_progress(&self, p: &Progress) -> Result<()> {
+        self.lock().execute(
+            "INSERT INTO watch_progress
+             (source_id, item_id, episode_id, episode_label, title, poster_url, media_type,
+              position_secs, duration_secs, completed, hidden, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11)
+             ON CONFLICT(source_id, item_id, episode_id) DO UPDATE SET
+               episode_label = COALESCE(excluded.episode_label, episode_label),
+               title = excluded.title,
+               poster_url = COALESCE(excluded.poster_url, poster_url),
+               media_type = excluded.media_type,
+               position_secs = excluded.position_secs,
+               duration_secs = CASE WHEN excluded.duration_secs > 0 THEN excluded.duration_secs ELSE duration_secs END,
+               completed = excluded.completed,
+               hidden = 0,
+               updated_at = excluded.updated_at",
+            params![
+                p.source_id, p.item_id, p.episode_id, p.episode_label, p.title, p.poster_url, p.media_type,
+                p.position_secs, p.duration_secs, p.completed, now()
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// The latest episode of each title, unless it was finished or removed from the shelf.
+    pub fn continue_watching(&self, limit: u32) -> Result<Vec<Progress>> {
+        let db = self.lock();
+        let mut st = db.prepare(
+            "SELECT * FROM watch_progress w
+             WHERE w.hidden = 0 AND w.completed = 0
+               AND NOT EXISTS (
+                 SELECT 1 FROM watch_progress n
+                 WHERE n.source_id = w.source_id AND n.item_id = w.item_id
+                   AND (n.updated_at > w.updated_at OR (n.updated_at = w.updated_at AND n.id > w.id)))
+             ORDER BY w.updated_at DESC, w.id DESC LIMIT ?1",
+        )?;
+        let rows = st.query_map([limit], Progress::read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn item_progress(&self, source_id: &str, item_id: &str) -> Result<Vec<Progress>> {
+        let db = self.lock();
+        let mut st = db.prepare(
+            "SELECT * FROM watch_progress WHERE source_id = ?1 AND item_id = ?2 ORDER BY updated_at DESC, id DESC",
+        )?;
+        let rows = st.query_map([source_id, item_id], Progress::read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    /// Hides a title from Continue Watching without losing its watched checkmarks.
+    pub fn hide_progress(&self, source_id: &str, item_id: &str) -> Result<()> {
+        self.lock().execute(
+            "UPDATE watch_progress SET hidden = 1 WHERE source_id = ?1 AND item_id = ?2",
+            [source_id, item_id],
+        )?;
+        Ok(())
+    }
+
+    // ---- my list --------------------------------------------------------------------------
+
+    pub fn my_list(&self) -> Result<Vec<ListEntry>> {
+        let db = self.lock();
+        let mut st = db.prepare("SELECT * FROM my_list ORDER BY added_at DESC, rowid DESC")?;
+        let rows = st
+            .query_map([], |r| {
+                Ok(ListEntry {
+                    source_id: r.get("source_id")?,
+                    item_id: r.get("item_id")?,
+                    title: r.get("title")?,
+                    poster_url: r.get("poster_url")?,
+                    media_type: r.get("media_type")?,
+                    year: r.get("year")?,
+                    added_at: r.get("added_at")?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn in_my_list(&self, source_id: &str, item_id: &str) -> bool {
+        self.lock()
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM my_list WHERE source_id = ?1 AND item_id = ?2)",
+                [source_id, item_id],
+                |r| r.get(0),
+            )
+            .unwrap_or(false)
+    }
+
+    pub fn add_to_list(&self, e: &ListEntry) -> Result<()> {
+        self.lock().execute(
+            "INSERT OR REPLACE INTO my_list (source_id, item_id, title, poster_url, media_type, year, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![e.source_id, e.item_id, e.title, e.poster_url, e.media_type, e.year, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_from_list(&self, source_id: &str, item_id: &str) -> Result<()> {
+        self.lock().execute("DELETE FROM my_list WHERE source_id = ?1 AND item_id = ?2", [source_id, item_id])?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn progress(ep: &str, pos: f64) -> Progress {
+        Progress {
+            source_id: "conn-1".into(),
+            item_id: "show".into(),
+            episode_id: ep.into(),
+            episode_label: Some(format!("Episode {ep}")),
+            title: "Show".into(),
+            poster_url: None,
+            media_type: "tv".into(),
+            position_secs: pos,
+            duration_secs: 100.0,
+            completed: false,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn file_database_uses_wal() {
+        let dir = std::env::temp_dir().join(format!("rustflix-db-{}", std::process::id()));
+        let db = Db::open(&dir.join("t.db")).unwrap();
+        assert_eq!(db.journal_mode(), "wal");
+        drop(db);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn continue_watching_shows_only_the_latest_unfinished_episode() {
+        let db = Db::open_in_memory().unwrap();
+        db.save_progress(&progress("1", 50.0)).unwrap();
+        db.save_progress(&progress("2", 10.0)).unwrap();
+        let cw = db.continue_watching(10).unwrap();
+        assert_eq!(cw.len(), 1);
+        assert_eq!(cw[0].episode_id, "2");
+
+        // Finishing the latest episode must not bring episode 1 back.
+        let mut done = progress("2", 99.0);
+        done.completed = true;
+        db.save_progress(&done).unwrap();
+        assert!(db.continue_watching(10).unwrap().is_empty());
+        assert_eq!(db.item_progress("conn-1", "show").unwrap().len(), 2);
+    }
+
+    #[test]
+    fn hidden_titles_come_back_when_watched_again() {
+        let db = Db::open_in_memory().unwrap();
+        db.save_progress(&progress("1", 5.0)).unwrap();
+        db.hide_progress("conn-1", "show").unwrap();
+        assert!(db.continue_watching(10).unwrap().is_empty());
+        db.save_progress(&progress("1", 20.0)).unwrap();
+        let cw = db.continue_watching(10).unwrap();
+        assert_eq!((cw.len(), cw[0].position_secs), (1, 20.0));
+    }
+
+    #[test]
+    fn settings_connections_and_list() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_setting("risk_accepted", &123_i64).unwrap();
+        assert_eq!(db.setting::<i64>("risk_accepted"), Some(123));
+        let id = db.insert_connection("A", "m3u", "https://a.test", &json!({"x": 1})).unwrap();
+        let mut c = db.connection(id).unwrap();
+        assert!(c.enabled);
+        c.enabled = false;
+        db.update_connection(&c).unwrap();
+        assert!(!db.connection(id).unwrap().enabled);
+        db.delete_connection(id).unwrap();
+        assert!(matches!(db.connection(id), Err(AppError::NotFound(_))));
+
+        let e = ListEntry {
+            source_id: "conn-1".into(),
+            item_id: "a".into(),
+            title: "A".into(),
+            poster_url: None,
+            media_type: "movie".into(),
+            year: Some(2001),
+            added_at: 0,
+        };
+        db.add_to_list(&e).unwrap();
+        db.add_to_list(&e).unwrap();
+        assert_eq!(db.my_list().unwrap().len(), 1);
+        assert!(db.in_my_list("conn-1", "a"));
+        db.remove_from_list("conn-1", "a").unwrap();
+        assert!(!db.in_my_list("conn-1", "a"));
+    }
+
+    #[test]
+    fn deleting_a_library_deletes_its_items() {
+        let db = Db::open_in_memory().unwrap();
+        let lib = db.insert_library("Movies", "/m", "movie").unwrap();
+        assert!(db.insert_library("Again", "/m", "movie").is_err());
+        let item = LocalItem {
+            id: "x".into(),
+            library_id: lib,
+            path: "/m/a.mkv".into(),
+            group_key: "x".into(),
+            title: "A".into(),
+            episode_title: None,
+            season: None,
+            episode: None,
+            year: None,
+            size: 1,
+            mtime: 1,
+            poster_path: None,
+            added_at: 7,
+        };
+        db.replace_local_items(lib, std::slice::from_ref(&item)).unwrap();
+        db.replace_local_items(lib, &[LocalItem { added_at: 99, ..item }]).unwrap();
+        assert_eq!(db.local_items(lib).unwrap()[0].added_at, 7);
+        db.delete_library(lib).unwrap();
+        assert!(db.local_item("x").is_err());
+    }
+}

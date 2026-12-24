@@ -1,0 +1,72 @@
+[package]
+name = "rustflix"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Home streaming server and web-to-API bridge for old and new devices"
+
+[lib]
+name = "rustflix"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rustflix"
+path = "src/main.rs"
+
+[features]
+default = ["sniffer"]
+# Headless browser stream sniffer (drives the Chrome/Edge/Brave/Chromium already installed on the PC).
+sniffer = ["dep:chromiumoxide"]
+
+[dependencies]
+async-trait = "0.1.92"
+axum = "0.8.9"
+base64 = "0.23.1"
+bytes = "1.12.2"
+chromiumoxide = { version = "0.9.1", optional = true }
+ego-tree = "0.11"
+encoding_rs = "0.8.44"
+futures = "0.3.34"
+hmac = "0.13"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
+local-ip-address = "0.6.15"
+mdns-sd = "0.23.1"
+percent-encoding = "2.3.2"
+rand = "0.10.5"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", features = ["stream", "cookies", "gzip", "brotli", "json"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+scraper = "0.29.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+tower-http = { version = "0.7.1", features = ["cors", "compression-gzip"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+url = "2.5.9"
+
+[target.'cfg(windows)'.dependencies]
+win32job = "2"
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+# Generated DevTools protocol types: huge, not performance relevant, and minutes slower to build optimised.
+[profile.dev.package.chromiumoxide_cdp]
+opt-level = 0
+
+[profile.release]
+strip = true
+
+# Rustflix itself mostly waits for the network and FFmpeg; the heavy work is in the libraries, which stay fully
+# optimised. Building this part lightly saves most of the wait after a change.
+[profile.release.package.rustflix]
+opt-level = 1
+
+[profile.release.package.chromiumoxide_cdp]
+opt-level = 0

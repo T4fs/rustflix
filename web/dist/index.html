@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rustflix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Rustflix">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080a">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<script>
+/* Runs before app.js, so even a syntax error in the bundle becomes visible. */
+(function () {
+  var sent = 0;
+  window.rfErrors = [];
+  window.rfShowErrors = true;
+  try { window.rfShowErrors = localStorage.getItem('rf-debug') === '1'; } catch (e) {}
+  window.rfReport = function (text) {
+    var box = document.getElementById('rf-error');
+    window.rfErrors.push(text);
+    if (window.rfShowErrors && box) {
+      box.style.display = 'block';
+      box.appendChild(document.createTextNode(text + '\n'));
+    }
+    if (sent < 10) {
+      sent = sent + 1;
+      try {
+        var x = new XMLHttpRequest();
+        x.open('POST', '/api/diagnostics/log', true);
+        x.setRequestHeader('Content-Type', 'application/json');
+        x.send(JSON.stringify({ message: text }));
+      } catch (e2) {}
+    }
+  };
+  window.onerror = function (message, source, line, column) {
+    window.rfReport(message + ' (' + String(source || '').split('/').pop() + ':' + line + ':' + (column || 0) + ')');
+    return false;
+  };
+}());
+</script>
+</head>
+<body>
+<div class="wash" id="wash" aria-hidden="true"></div>
+<header class="nav" id="nav"></header>
+<main id="page" class="page"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<pre id="rf-error" class="error-banner" onclick="this.style.display='none'"></pre>
+<noscript><p class="noscript">Rustflix needs JavaScript. On the iPad: Settings &gt; Safari &gt; Advanced &gt; JavaScript.</p></noscript>
+<script src="/app.js"></script>
+</body>
+</html>

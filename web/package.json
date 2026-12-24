@@ -1,0 +1,13 @@
+{
+  "name": "rustflix-web",
+  "private": true,
+  "description": "Development tools only. Rustflix itself needs no Node.",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node check.js && es-check es5 dist/app.js"
+  },
+  "devDependencies": {
+    "acorn": "^8.0.0",
+    "es-check": "^9.0.0"
+  }
+}

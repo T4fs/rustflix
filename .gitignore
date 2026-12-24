@@ -1,0 +1,7 @@
+/target
+/data
+/node_modules
+/.cargo/config.toml
+*.log
+/rustflix.env
+/web/node_modules
