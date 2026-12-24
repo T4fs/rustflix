@@ -16,7 +16,7 @@ Rustflix runs on your PC. Every other device just opens a web page: nothing to i
 
 **[Start it now](#-quick-start)** · **[See what it does](#-what-it-does)** · **[Report a problem](https://github.com/T4fs/rustflix/issues)**
 
-<sub>All films, covers and sources in these pictures are invented.</sub>
+<sub>Real screenshots. Covers and film stills belong to their owners and are not part of Rustflix.</sub>
 
 </div>
 
@@ -46,14 +46,12 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/media/player.jpg" alt="The player with subtitles and the list of episodes" width="100%"><br><b>A player that keeps going</b><br><sub>Subtitles, resume where you stopped, and the next episode starts by itself.</sub></td>
-<td width="33%" valign="top"><img src="docs/media/seasons.jpg" alt="A row of seasons with servers, playback, audio and subtitles below" width="100%"><br><b>Every season in one row</b><br><sub>Seasons, specials and films of a series side by side. Servers, dub, sub and subtitles sit right below.</sub></td>
-<td width="33%" valign="top"><img src="docs/media/glass.jpg" alt="The glass bar bending the covers behind it" width="100%"><br><b>Covers under glass</b><br><sub>The floating bar and buttons bend and tint whatever scrolls behind them.</sub></td>
+<td width="50%" valign="top"><img src="docs/media/player.jpg" alt="The player with the list of episodes beside it" width="100%"><br><b>A player that keeps going</b><br><sub>Resume where you stopped, and the next episode starts by itself.</sub></td>
+<td width="50%" valign="top"><img src="docs/media/rows.jpg" alt="Rows of covers behind the glass bar" width="100%"><br><b>Everything on one page, under glass</b><br><sub>The floating bar and buttons bend and tint the covers that scroll behind them.</sub></td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src="docs/media/connections.jpg" alt="The list of connected sources in the settings" width="100%"><br><b>Your sources, your choice</b><br><sub>Add a website, a playlist, an add-on or an API. Switch each one on or off and test it.</sub></td>
-<td width="33%" valign="top"><img src="docs/media/search.jpg" alt="Search results for a series" width="100%"><br><b>One search for everything</b><br><sub>All your sources answer at once, and you can filter the results by source.</sub></td>
-<td width="33%" valign="top"><img src="docs/media/tablet.jpg" alt="The TV Shows page at the screen size of an old iPad" width="100%"><br><b>Made for old tablets too</b><br><sub>The same page at the screen size of a 2012 iPad, kept light for 1 GB of memory.</sub></td>
+<td width="50%" valign="top"><img src="docs/media/seasons.jpg" alt="A row of seasons with servers, playback, audio and subtitles below" width="100%"><br><b>Every season in one row</b><br><sub>Seasons, specials and films of a series side by side. Servers, dub, sub and subtitles sit right below.</sub></td>
+<td width="50%" valign="top"><img src="docs/media/connections.jpg" alt="The list of connected sources in the settings" width="100%"><br><b>Your sources, your choice</b><br><sub>Add a website, a playlist, an add-on or an API. Switch each one on or off, test it and share its blueprint.</sub></td>
 </tr>
 </table>
 
@@ -62,10 +60,11 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 
 - **▶️ Continue Watching:** start on one device and go on with another. Your progress is kept on the PC.
 - **🔖 My List:** keep titles for later.
+- **🔎 One search for everything:** all your sources answer at once, and you can filter the results by source.
 - **⚡ Best server first:** when a source offers several, Rustflix tries them and starts with the best one, dub before sub.
 - **🎞️ Conversion while you watch:** what a device cannot play is converted with the fastest encoder your PC has.
 - **🌈 A page that glows:** every title lights the page with the colours of its cover.
-- **🖼️ Small covers:** pictures are shrunk on the PC before an old device has to load them.
+- **🪶 Light pages:** covers are shrunk on the PC and pages stay small, so a tablet with 1 GB of memory can keep up.
 - **⌨️ Keys on a PC:** Space, ← →, `N` for the next episode, `/` for search.
 - **🩺 Diagnostics:** a page that shows what the browser can play and what went wrong.
 
