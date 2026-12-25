@@ -23,11 +23,12 @@
 
 <header class="top" id="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="star.svg" width="34" height="34" alt=""><b>Rustflix</b></a>
-    <nav class="links" aria-label="On this page">
-      <a href="#pc">How it works</a><a href="#devices">Devices</a><a href="#questions">Questions</a><a href="https://github.com/T4fs/rustflix">GitHub</a>
-    </nav>
-    <a class="btn main small" href="#start">Get Rustflix</a>
+    <a class="brand" id="brand" href="./"><img src="star.svg" width="42" height="42" alt=""><b>Rustflix</b></a>
+    <nav class="dock" id="dock" aria-label="On this page"><a href="#pc">How it works</a><a href="#devices">Devices</a><a href="#updates">Updates</a><a href="#questions">Questions</a></nav>
+    <div class="right">
+      <a class="code" id="code" href="https://github.com/T4fs/rustflix" aria-label="Rustflix on GitHub" title="Rustflix on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+      <a class="btn main small" href="#start">Get Rustflix</a>
+    </div>
   </div>
 </header>
 
@@ -36,6 +37,7 @@
 
 <main id="main">
   <section class="hero wrap">
+    <p class="fresh"><a href="#update-10"><b>New</b> Firefox and Zen play everything <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
     <h1>Movie night on every screen you own</h1>
     <p class="lead">Rustflix runs on your PC. The old iPad, the new phone and the TV just open a web page and press play.</p>
     <div class="btns"><a class="btn main" href="#start">Get Rustflix</a><a class="btn" href="https://github.com/T4fs/rustflix">See the code</a></div>
@@ -43,24 +45,19 @@
 
   <section class="show wrap" id="show" aria-label="Pictures of Rustflix">
     <div class="tell" id="tell">
-      <div class="slide on">
-        <h2>Everything on one page</h2>
-        <p>Your own videos and the sources you connect stand side by side. What you haven't finished is waiting in Continue Watching.</p>
-        <p>Each title lights the room with the colours of its cover.</p>
+      <div class="topic on">
+        <h2><button type="button">Everything on one page</button></h2>
+        <div class="more"><p>Your own videos and the sources you connect stand side by side. What you haven't finished is waiting in Continue Watching.</p><p>Each title lights the room with the colours of its cover.</p><i class="run"><b></b></i></div>
       </div>
-      <div class="slide">
-        <h2>A player that keeps going</h2>
-        <p>It remembers where you stopped, on every device.</p>
-        <p>When an episode ends, the next one starts by itself, with the subtitles you chose.</p>
+      <div class="topic">
+        <h2><button type="button">A player that keeps going</button></h2>
+        <div class="more"><p>It remembers where you stopped, on every device.</p><p>When an episode ends, the next one starts by itself, with the subtitles you chose.</p><i class="run"><b></b></i></div>
       </div>
-      <div class="slide">
-        <h2>Your sources, your choice</h2>
-        <p>Add a folder, a website, a playlist or an add-on. For a website, Rustflix looks at the page and drafts the connection for you.</p>
-        <p>Switch each one on or off, test it, share its blueprint.</p>
+      <div class="topic">
+        <h2><button type="button">Your sources, your choice</button></h2>
+        <div class="more"><p>Add a folder, a website, a playlist or an add-on. For a website, Rustflix looks at the page and drafts the connection for you.</p><p>Switch each one on or off, test it, share its blueprint.</p><i class="run"><b></b></i></div>
       </div>
-      <div class="steps" id="steps" hidden>
-        <button type="button" aria-label="Picture 1: everything on one page"><i><b></b></i></button><button type="button" aria-label="Picture 2: the player"><i><b></b></i></button><button type="button" aria-label="Picture 3: your sources"><i><b></b></i></button><button type="button" class="pause" id="pause" aria-label="Pause the pictures"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
-      </div>
+      <button type="button" class="pause" id="pause" hidden aria-label="Pause the pictures"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
     </div>
     <div class="screen">
       <div class="shots" id="shots">
@@ -98,7 +95,7 @@
       <div class="scene" id="scene">
         <i class="wall"><i class="shine" id="shine"></i></i>
         <i class="table"></i>
-        <button type="button" class="dev tv on" aria-pressed="true"><span class="case"><span class="glassy"><span class="film" id="film">
+        <button type="button" class="dev tv on" aria-pressed="true" data-note="Open the address in its own browser. Samsung and LG TVs from 2018 on, Fire TV and Xbox have one."><span class="case"><span class="glassy"><span class="film" id="film">
         <svg class="sky" viewBox="0 0 320 180" preserveAspectRatio="none"><defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141c52"/><stop offset=".42" stop-color="#5b3f86"/><stop offset=".68" stop-color="#d9687a"/><stop offset=".86" stop-color="#ffb27a"/></linearGradient><radialGradient id="halo"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".55"/><stop offset=".3" stop-color="#ffc79a" stop-opacity=".24"/><stop offset="1" stop-color="#ffc79a" stop-opacity="0"/></radialGradient></defs><path fill="url(#dusk)" d="M0 0h320v180H0z"/><g fill="#fff"><circle cx="22" cy="18" r=".8" opacity=".9"/><circle cx="58" cy="40" r=".5" opacity=".6"/><circle cx="92" cy="14" r=".6" opacity=".8"/><circle cx="131" cy="30" r=".5" opacity=".5"/><circle cx="168" cy="11" r=".8" opacity=".9"/><circle cx="214" cy="26" r=".5" opacity=".7"/><circle cx="281" cy="15" r=".7" opacity=".8"/><circle cx="304" cy="44" r=".5" opacity=".5"/></g><circle cx="238" cy="58" r="60" fill="url(#halo)"/><circle cx="238" cy="58" r="15" fill="#fff1dc"/></svg>
         <svg class="far" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-far"><path fill="#6d4a8c" d="M0 98L8 95L16 101L24 110L32 109L40 102L48 98L56 101L64 105L72 107L80 114L88 127L96 135L104 131L112 120L120 115L128 117L136 117L144 114L152 113L160 116L168 112L176 100L184 89L192 89L200 98L208 106L216 109L224 114L232 119L240 120L248 114L256 111L264 119L272 130L280 133L288 127L296 120L304 116L312 108L320 98L320 180L0 180z"/></g><use xlink:href="#f-far" x="320"/></svg>
         <svg class="mid" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-mid"><path fill="#432f6d" d="M0 115L8 117L16 125L24 129L32 132L40 141L48 146L56 139L64 133L72 129L80 121L88 111L96 111L104 118L112 121L120 126L128 138L136 144L144 140L152 137L160 136L168 128L176 119L184 119L192 122L200 120L208 121L216 128L224 131L232 128L240 129L248 134L256 133L264 130L272 133L280 135L288 129L296 124L304 125L312 121L320 115L320 180L0 180z"/></g><use xlink:href="#f-mid" x="320"/></svg>
@@ -107,12 +104,24 @@
         <svg class="near" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-near"><path fill="none" stroke="#0d0a1f" stroke-width=".9" d="M15 90q40 15 80 0M27 90q40 15 80 0M95 90q40 15 80 0M107 90q40 15 80 0M175 90q40 15 80 0M187 90q40 15 80 0M255 90q40 15 80 0M267 90q40 15 80 0"/><path fill="#0d0a1f" d="M20 180V84h2.4v96zM13 90h15v1.8h-15zM100 180V84h2.4v96zM93 90h15v1.8h-15zM180 180V84h2.4v96zM173 90h15v1.8h-15zM260 180V84h2.4v96zM253 90h15v1.8h-15zM0 180v-6q8-7 17-2 6-9 18-4 9-5 16 3 14-8 27 0 11-6 20 1 9-8 21-2 10-6 19 2 12-9 26-1 9-5 17 1 11-8 24-1 10-6 20 1 9-7 22-1 11-6 21 2 9-7 20 0 8-5 32 1v6z"/></g><use xlink:href="#f-near" x="320"/></svg>
           <span class="time"><i id="time"></i></span>
         </span></span></span><i class="foot"></i><span class="name">TV</span></button>
-        <button type="button" class="dev laptop" aria-pressed="false"><span class="case"><span class="glassy"></span></span><i class="foot"></i><span class="name">Laptop</span></button>
-        <button type="button" class="dev ipad" aria-pressed="false"><span class="case"><span class="glassy"></span><i class="home"></i></span><i class="foot"></i><span class="name">iPad 4, 2012</span></button>
-        <button type="button" class="dev phone" aria-pressed="false"><span class="case"><span class="glassy"></span></span><i class="foot"></i><span class="name">Phone</span></button>
+        <button type="button" class="dev laptop" aria-pressed="false" data-note="Space pauses, the arrow keys jump ten seconds, and N starts the next episode."><span class="case"><span class="glassy"></span></span><i class="foot"></i><span class="name">Laptop</span></button>
+        <button type="button" class="dev ipad" aria-pressed="false" data-note="What its old chip cannot play, your PC converts while you watch."><span class="case"><span class="glassy"></span><i class="home"></i></span><i class="foot"></i><span class="name">iPad 4, 2012</span></button>
+        <button type="button" class="dev phone" aria-pressed="false" data-note="Add Rustflix to the Home Screen, and it opens like an app."><span class="case"><span class="glassy"></span></span><i class="foot"></i><span class="name">Phone</span></button>
       </div>
+      <p class="hint" id="hint" aria-live="polite"><b>TV</b> <span>Open the address in its own browser. Samsung and LG TVs from 2018 on, Fire TV and Xbox have one.</span></p>
       <p class="all">It should run in any browser from about 2016 on: iPhone and iPad, Android, Windows, Mac, Linux, Samsung and LG TVs, Fire TV, Xbox, Meta Quest. Not every one has been tried yet. <a href="https://github.com/T4fs/rustflix#-old-and-new-devices">See every device by name</a></p>
     </div>
+  </section>
+
+  <section class="bits wrap" aria-label="More that Rustflix does">
+    <ul>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.2 15.2L20.5 20.5"/></svg><h3>One search for everything</h3><p>All your sources answer at once, and you can filter by source.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/></svg><h3>My List</h3><p>Keep a title for later on one device and find it on all others.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13.5h6L10.5 21 19 10.5h-6.5z"/></svg><h3>The best server first</h3><p>If a source offers several, Rustflix tests them and starts with the fastest.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h17v13h-17zM7 11h4M13.5 11H17M7 14.5h7M16.5 14.5h.5"/></svg><h3>Subtitles from anywhere</h3><p>From inside the video, from a file beside it, or from the source.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-8-.5-13 4-13 11v2M4.5 20L16 8.5M7 16.5h5.5c4.5 0 7.5-5 7.5-12.5"/></svg><h3>Light on old devices</h3><p>Covers are shrunk on the PC, so a tablet with 1 GB of memory keeps up.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4.2L10 5.5l4 13.5 2.8-6.5H21"/></svg><h3>Answers when something fails</h3><p>A diagnostics page shows what the browser can play and what went wrong.</p></li>
+    </ul>
   </section>
 
   <section class="wrap" id="start">
@@ -128,6 +137,166 @@
         <li><b>Start it</b><span>Double-click <code>start-rustflix.bat</code>. The first start takes 10 to 15 minutes, later ones seconds. Then it shows the address for your other devices.</span></li>
       </ol>
       <div class="btns"><a class="btn main" href="https://github.com/T4fs/rustflix/archive/refs/heads/main.zip">Download Rustflix</a><a class="btn" href="https://github.com/T4fs/rustflix#-quick-start">Full guide, also for Linux</a></div>
+    </div>
+  </section>
+
+  <section class="news wrap" id="updates">
+    <div class="news-head">
+      <div><h2>Updates</h2><p>Every change to Rustflix: what was added, what it does and what it affects.</p></div>
+      <a class="btn" href="https://github.com/T4fs/rustflix/commits/main">Every change in the code</a>
+    </div>
+    <div class="log" id="log">
+      <!-- A new update: copy the first block, give it the next number (three places) and take "open" from the old one.
+           The class is new, better or fixed. page.js does the rest. -->
+      <div class="log-list" id="log-list">
+        <details class="up new" name="update" id="update-11" open>
+          <summary><span class="n">11</span><span class="t"><b>This website, with this log</b><small>25 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-25">25 December 2026</time></p>
+            <h3>This website, with this log</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>This page, with real screenshots of Rustflix</li><li>A little film that you can move from screen to screen</li><li>A bar of liquid glass that shows which part you are reading</li><li>The update log</li></ul></div>
+              <div><h4>What it does</h4><p>It shows in a minute what Rustflix is and how to get it. The log explains every update: what came in, what it is good for and what it touches.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>This website</i></dd><dt>Stays the same</dt><dd><i>The program</i><i>Your library and your progress</i></dd></dl>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-10">
+          <summary><span class="n">10</span><span class="t"><b>Firefox and Zen play everything</b><small>25 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-25">25 December 2026</time></p>
+            <h3>Firefox and Zen play everything</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A player for web streams (HLS) for browsers that have none of their own: hls.js 1.7.5</li><li>A switch to conversion when the browser cannot play the sound of a video</li><li>The same switch when a damaged stream stands still</li><li>A clean ending for videos that are shorter than they claim</li></ul></div>
+              <div><h4>What it does</h4><p>Before, only MP4 files played in Firefox and Zen. Now converted videos, web streams and live channels play there too, with sound, subtitles, jumping, and the next episode starting by itself.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Firefox</i><i>Zen</i><i>Watch page</i></dd><dt>Stays the same</dt><dd><i>iPad and iPhone</i><i>Safari</i><i>Current Chrome and Edge</i></dd></dl>
+            <p class="note">The program is built again after this update, so the first start takes several minutes.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-9">
+          <summary><span class="n">9</span><span class="t"><b>Open source on GitHub</b><small>24 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>Open source on GitHub</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>The complete code, under the MIT License</li><li>A guide from the first start to your own sources</li><li>A list of devices by name, from the iPhone 5 and the iPad 4 to today's TVs and consoles</li></ul></div>
+              <div><h4>What it does</h4><p>Anyone can download Rustflix, read how it works, report a problem and look up a device.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>The project page on GitHub</i></dd><dt>Stays the same</dt><dd><i>The program</i></dd></dl>
+          </article>
+        </details>
+        <details class="up better" name="update" id="update-8">
+          <summary><span class="n">8</span><span class="t"><b>Seasons within reach, and a quick start</b><small>24 Dec 2026 · Better</small></span></summary>
+          <article class="card">
+            <p class="when"><em>Better</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>Seasons within reach, and a quick start</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>Arrows beside the row of seasons</li><li>Scrolling that row with the mouse wheel, or by dragging it</li><li>The star without its blue box in the button at the top left</li><li>A start that no longer rebuilds the program when only its look has changed</li></ul></div>
+              <div><h4>What it does</h4><p>On a PC you can now reach the last season of a long series. That used to need a finger or a touchpad. And after a change of the look, Rustflix starts in seconds instead of about 15 minutes.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Watch page on a PC</i><i>Logo button</i><i>Starting Rustflix</i></dd><dt>Stays the same</dt><dd><i>Swiping on tablets and phones</i><i>Browser and Home Screen icon</i></dd></dl>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-7">
+          <summary><span class="n">7</span><span class="t"><b>Liquid glass and a star</b><small>24 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>Liquid glass and a star</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>Logo button, search, settings and bottom bar made of liquid glass</li><li>A drop of glass that glides to the tab you open</li><li>The star as logo, browser icon and Home Screen icon</li></ul></div>
+              <div><h4>What it does</h4><p>The controls float above the page, and they bend and tint the covers that scroll behind them. The optics come from the library liquid-rust, translated so that a browser can draw them.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Every page</i><i>Browsers with WebGL</i></dd><dt>Stays the same</dt><dd><i>What the buttons do</i></dd></dl>
+            <p class="note">On the iPad 4 the glass takes its colour from the cover but does not follow the scrolling, to keep it smooth. Without WebGL the controls are plain and dark.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-6">
+          <summary><span class="n">6</span><span class="t"><b>Season cards</b><small>24 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>Season cards</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A row of picture cards below the player, for the seasons, specials and films of a series</li></ul></div>
+              <div><h4>What it does</h4><p>One tap takes you to the next season, a special or the film. Some sources list every season as a title of its own. Rustflix then finds the others by searching that source for the name.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Watch page</i><i>Series with several parts</i></dd><dt>Stays the same</dt><dd><i>Single films</i></dd></dl>
+            <p class="note">A source without a search shows only the seasons it lists itself.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-5">
+          <summary><span class="n">5</span><span class="t"><b>A page that glows</b><small>24 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>A page that glows</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>Light in the colours of the title you are looking at</li><li>A banner with a stack of sharp covers</li><li>Continue Watching cards with episode, time left and a play button</li><li>Large numbers beside the first ten covers of popular rows</li><li>Episodes beside the video on wide screens</li></ul></div>
+              <div><h4>What it does</h4><p>Every title sets the mood of the page, and buttons and progress bars follow its colour. This update also removed an invisible &quot;Load more&quot; card that covered the whole page, so that nothing seemed to load.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Home page</i><i>Watch page</i><i>Rows of covers</i></dd><dt>Stays the same</dt><dd><i>Playback</i><i>Your lists and your progress</i></dd></dl>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-4">
+          <summary><span class="n">4</span><span class="t"><b>A floating bar and a dock</b><small>24 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>A floating bar and a dock</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A floating bar at the top with a wide search field</li><li>A dock at the bottom for Home, Movies, TV Shows, Anime and My List</li><li>Larger, rounder covers</li><li>&quot;View more&quot; on the rows</li></ul></div>
+              <div><h4>What it does</h4><p>The buttons you need most are close to your thumbs. While you watch, the dock hides, so it never lies over the playback buttons.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Every page</i></dd><dt>Stays the same</dt><dd><i>Connections</i><i>Your lists and your progress</i></dd></dl>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-3">
+          <summary><span class="n">3</span><span class="t"><b>The best server first</b><small>24 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>The best server first</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A short speed test of up to ten servers at the same time</li><li>Dub before sub when a source offers both</li></ul></div>
+              <div><h4>What it does</h4><p>When a title has several servers, Rustflix starts with the fastest one that works. That means less stuttering, and you no longer have to try them one by one. A dub that does not work never beats a working sub.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Titles with several servers</i><i>The start of a video: up to 5 seconds longer</i></dd><dt>Stays the same</dt><dd><i>Videos from your PC</i><i>Your own choice below the player</i></dd></dl>
+          </article>
+        </details>
+        <details class="up fixed" name="update" id="update-2">
+          <summary><span class="n">2</span><span class="t"><b>Addresses with a path</b><small>24 Dec 2026 · Fixed</small></span></summary>
+          <article class="card">
+            <p class="when"><em>Fixed</em><time datetime="2026-12-24">24 December 2026</time></p>
+            <h3>Addresses with a path</h3>
+            <div class="facts">
+              <div><h4>What was fixed</h4><ul><li>An address like example.com/home opens exactly that page</li><li>Titles are found even when they stand beside their picture instead of in the link</li><li>Welcome pages are passed by following &quot;Enter&quot;, &quot;Browse&quot; or &quot;Movies&quot;</li></ul></div>
+              <div><h4>What it does</h4><p>More websites can be connected without writing rules by hand.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Adding a connection</i></dd><dt>Stays the same</dt><dd><i>Connections you already have</i></dd></dl>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-1">
+          <summary><span class="n">1</span><span class="t"><b>The first version</b><small>23 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-23">23 December 2026</time></p>
+            <h3>The first version</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>Films and series from the folders on your PC</li><li>Connections to websites, playlists, add-ons and APIs, with a test console</li><li>Direct playback, and conversion with FFmpeg when a device needs it</li><li>Continue Watching, My List and subtitles</li></ul></div>
+              <div><h4>What it does</h4><p>It turns a PC into a streaming server for the home. The other devices only open a web page, so even an iPad from 2012 gets to play.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Your PC, which does the work</i><i>Every device with a browser</i></dd></dl>
+            <p class="note">Nothing is installed on the other devices.</p>
+          </article>
+        </details>
+      </div>
     </div>
   </section>
 
@@ -148,7 +317,7 @@
   <i class="ribs"></i>
   <div class="wrap">
     <div class="cols">
-      <div><b>Rustflix</b><a href="#start">Get it</a><a href="#devices">Devices</a><a href="#questions">Questions</a></div>
+      <div><b>Rustflix</b><a href="#start">Get it</a><a href="#devices">Devices</a><a href="#updates">Updates</a><a href="#questions">Questions</a></div>
       <div><b>GitHub</b><a href="https://github.com/T4fs/rustflix">Source code</a><a href="https://github.com/T4fs/rustflix/issues">Report a problem</a><a href="https://github.com/T4fs/rustflix/blob/main/LICENSE">MIT License</a></div>
       <div><b>Built with the help of</b><a href="https://github.com/mensonones/rustyfin">rustyfin</a><a href="https://github.com/iori-rs/shizu">shizu</a><a href="https://github.com/al1h3n/liquid-rust">liquid-rust</a><a href="https://github.com/video-dev/hls.js">hls.js</a></div>
     </div>
@@ -156,6 +325,7 @@
     <p class="fine">Real screenshots. Covers and film stills belong to their owners and are not part of Rustflix.</p>
   </div>
 </footer>
+<script src="glass.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

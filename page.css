@@ -7,9 +7,9 @@
 html { background: #08080a; -webkit-text-size-adjust: 100%; }
 body { position: relative; margin: 0; background: #08080a; color: #f5f5f7; font: 17px/1.55 -apple-system, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif; overflow-x: hidden; }
 a { color: inherit; text-decoration: none; }
-h1, h2, p, ul, ol { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, .brand b, .ready li b, footer b, .out b { font-family: "Avenir Next Condensed", Bahnschrift, "Roboto Condensed", "Helvetica Neue", Arial, sans-serif; font-weight: 700; font-stretch: semi-condensed; }
+h1, h2, h3, .brand b, .ready li b, footer b, .out b, .up .n { font-family: "Avenir Next Condensed", Bahnschrift, "Roboto Condensed", "Helvetica Neue", Arial, sans-serif; font-weight: 700; font-stretch: semi-condensed; }
 h1 { max-width: 700px; font-size: 66px; line-height: 1.02; letter-spacing: -.005em; }
 h2 { font-size: 40px; line-height: 1.1; }
 img, svg { display: block; border: 0; }
@@ -27,18 +27,30 @@ p { color: #b9bcc8; }
 .btn:hover { background: rgba(255, 255, 255, .18); }
 .btn.main { border-color: #fff; background: #fff; color: #0b0b0e; }
 .btn.main:hover { background: #dfe6f5; }
-.btn.small { height: 42px; padding: 0 20px; font-size: 15px; line-height: 40px; }
 .btns .btn { margin: 0 12px 10px 0; }
 
-/* ---- header ---- */
-.top { position: fixed; z-index: 50; top: 0; left: 0; right: 0; -webkit-transition: background-color .3s; transition: background-color .3s; }
-.top.down { background: rgba(10, 10, 13, .93); }
-.top .wrap { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; height: 74px; }
-.brand { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-right: 34px; font-size: 25px; }
-.brand img { width: 40px; height: 40px; margin-right: 9px; }
-.links { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; font-size: 16px; font-weight: 500; }
-.links a { display: inline-block; padding: 10px 14px; color: rgba(255, 255, 255, .82); }
-.links a:hover { color: #fff; }
+/* ---- the bar: liquid glass ----
+   glass.js draws the glass into the .glaze strips behind the pills and then sets .lit on the body. Until it runs, and
+   where WebGL is missing, they are plain dark pills. */
+.top { position: fixed; z-index: 50; top: 16px; left: 0; right: 0; pointer-events: none; }
+.top .wrap { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; height: 54px; }
+.brand, .dock, .code, .top .btn { pointer-events: auto; }
+.brand, .dock, .code { background: rgba(28, 28, 33, .92); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 26px rgba(0, 0, 0, .34); color: #fff; }
+.lit .brand, .lit .dock, .lit .code { background: none; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .28), 0 10px 28px rgba(0, 0, 0, .3); }
+.glaze { position: fixed; z-index: 49; left: 0; width: 100%; pointer-events: none; }
+.glaze.high { top: 0; height: 90px; }
+.glaze.low { display: none; bottom: 0; height: 100px; }
+.brand { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; height: 54px; padding: 0 23px 0 7px; border-radius: 27px; font-size: 24px; text-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+.brand img { width: 42px; height: 42px; margin-right: 8px; }
+.dock { position: absolute; left: 50%; top: 0; height: 54px; padding: 6px; border-radius: 27px; white-space: nowrap; font-size: 0; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
+.dock a { display: inline-block; height: 42px; padding: 0 20px; border-radius: 21px; color: rgba(255, 255, 255, .86); font-size: 16px; font-weight: 600; line-height: 42px; text-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+.dock a:hover, .dock a.on { color: #fff; }
+.dock a.on { background: rgba(255, 255, 255, .16); }
+.lit .dock a.on { background: none; }
+.right { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+.code { width: 54px; height: 54px; margin-right: 10px; padding: 14px; border-radius: 27px; }
+.code svg { width: 26px; height: 26px; fill: #fff; }
+.btn.small { height: 54px; padding: 0 24px; border-radius: 27px; font-size: 16px; line-height: 52px; box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
 
 /* ---- the star behind ribbed glass ---- */
 main, footer { position: relative; z-index: 1; }
@@ -49,36 +61,44 @@ main, footer { position: relative; z-index: 1; }
 .grain { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; left: 0; opacity: .4; pointer-events: none; }
 
 /* ---- hero ---- */
-.hero { padding-top: 142px; }
-.lead { max-width: 590px; margin: 20px 0 30px; color: #d3d6e0; font-size: 20px; line-height: 1.5; }
+.hero { padding-top: 126px; }
+.fresh { margin-bottom: 18px; }
+.fresh a { display: inline-block; height: 36px; padding: 0 12px 0 5px; border-radius: 18px; background: rgba(255, 255, 255, .1); color: #e8ebf4; font-size: 15px; line-height: 36px; -webkit-transition: background-color .2s; transition: background-color .2s; }
+.fresh a:hover { background: rgba(255, 255, 255, .18); }
+.fresh b { display: inline-block; height: 26px; margin-right: 6px; padding: 0 11px; border-radius: 13px; background: #fff; color: #0b0b0e; font-size: 14px; font-weight: 700; line-height: 26px; }
+.fresh svg { display: inline-block; width: 15px; height: 15px; margin-left: 2px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lead { max-width: 590px; margin: 18px 0 28px; color: #d3d6e0; font-size: 20px; line-height: 1.5; }
 
 /* ---- pictures ---- */
-.show { display: -webkit-box; display: -webkit-flex; display: flex; margin-top: 62px; }
-.tell { position: relative; -webkit-flex: none; flex: none; width: 34%; padding: 26px 46px 74px 0; }
-.slide { position: absolute; top: 26px; left: 0; right: 46px; visibility: hidden; opacity: 0; -webkit-transition: opacity .5s, visibility .5s; transition: opacity .5s, visibility .5s; }
-.slide.on { position: relative; top: 0; right: 0; visibility: visible; opacity: 1; }
-/* With page.js running, the texts lie on top of each other and it sets the height. */
-.live .slide.on { position: absolute; top: 26px; right: 46px; }
-.slide h2 { margin-bottom: 14px; }
-.slide p + p, .text p + p { margin-top: 14px; }
-.steps { position: absolute; left: 0; bottom: 4px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
-.steps[hidden] { display: none; }
-.steps button { width: 62px; height: 44px; margin-right: 8px; }
-.steps i { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .26); overflow: hidden; }
-.steps b { display: block; width: 0; height: 100%; border-radius: 2px; background: #fff; }
-.steps .on b { width: 100%; -webkit-animation: fill 7s linear; animation: fill 7s linear; }
-.steps.still .on b { -webkit-animation: none; animation: none; }
-.steps .pause { width: 44px; margin: 0 0 0 6px; border-radius: 22px; background: rgba(255, 255, 255, .09); }
+.show { display: -webkit-box; display: -webkit-flex; display: flex; margin-top: 52px; }
+.tell { position: relative; -webkit-flex: none; flex: none; width: 34%; padding: 20px 46px 64px 0; }
+.topic { margin-bottom: 20px; }
+.topic h2 { font-size: 30px; line-height: 1.2; }
+.topic button { font: inherit; font-stretch: inherit; text-align: left; color: #fff; }
+.live .topic button { color: rgba(255, 255, 255, .5); -webkit-transition: color .3s; transition: color .3s; }
+.live .topic button:hover, .live .on button { color: #fff; }
+.topic p { padding-top: 10px; }
+.run { display: block; height: 3px; margin: 18px 0 6px; border-radius: 2px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.run b { display: block; width: 0; height: 100%; border-radius: 2px; background: #fff; }
+/* With page.js running, only the chosen topic is unfolded. */
+.live .more { max-height: 0; overflow: hidden; visibility: hidden; opacity: 0; -webkit-transition: max-height .5s, opacity .4s, visibility .5s; transition: max-height .5s, opacity .4s, visibility .5s; }
+.live .on .more { max-height: 300px; visibility: visible; opacity: 1; }
+.live .on .run b { width: 100%; -webkit-animation: fill 7s linear; animation: fill 7s linear; }
+.still .on .run b { -webkit-animation: none; animation: none; }
+.pause { position: absolute; left: 0; bottom: 4px; width: 44px; height: 44px; border-radius: 22px; background: rgba(255, 255, 255, .1); }
+.pause[hidden] { display: none; }
+.pause:hover { background: rgba(255, 255, 255, .2); }
 .pause svg { width: 20px; height: 20px; margin: 0 auto; fill: #fff; }
 @-webkit-keyframes fill { from { width: 0; } to { width: 100%; } }
 @keyframes fill { from { width: 0; } to { width: 100%; } }
-.screen { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; padding: 9px; border-radius: 24px; background: #0c0c10; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 1px rgba(255, 255, 255, .14), 0 30px 130px -10px rgba(var(--a), .55), 0 30px 60px rgba(0, 0, 0, .5); -webkit-transition: box-shadow 1.4s; transition: box-shadow 1.4s; }
+.screen { -webkit-align-self: flex-start; align-self: flex-start; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; padding: 9px; border-radius: 24px; background: #0c0c10; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 1px rgba(255, 255, 255, .14), 0 30px 130px -10px rgba(var(--a), .55), 0 30px 60px rgba(0, 0, 0, .5); -webkit-transition: box-shadow 1.4s; transition: box-shadow 1.4s; }
 .shots { position: relative; height: 0; padding-top: 55.6%; overflow: hidden; border-radius: 16px; background: #08080a; }
 .shots img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; opacity: 0; -webkit-transition: opacity 1s; transition: opacity 1s; }
 .shots img.on { opacity: 1; }
 
 /* ---- what goes in, what comes out ---- */
-.pair, .room, #start, .ask { padding-top: 100px; }
+.text p + p { margin-top: 14px; }
+.pair, .room, #start, .news, .ask { padding-top: 104px; }
 .pair { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-top: 46px; }
 .picture { position: relative; -webkit-flex: none; flex: none; width: 58%; border-radius: 24px; overflow: hidden; }
 .text { padding-left: 62px; }
@@ -161,8 +181,17 @@ main, footer { position: relative; z-index: 1; }
 .time { position: absolute; left: 4%; right: 4%; bottom: 6%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .34); overflow: hidden; }
 .time i { display: block; width: 31%; height: 100%; background: #fff; }
 .phone .time, .ipad .time { height: 3px; }
-.room .all { max-width: 900px; margin-top: 26px; }
+.room .hint { max-width: none; margin-top: 22px; color: #e8ebf4; font-size: 18px; }
+.hint b { margin-right: 6px; }
+.room .all { max-width: 900px; margin-top: 12px; }
 .all a, .ready p a, .ready li a, .ask p a, .fine a { color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .4); }
+
+/* ---- small things ---- */
+.bits { padding-top: 84px; }
+.bits ul { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -26px -34px; }
+.bits li { width: 33.33%; padding: 0 26px 34px; }
+.bits svg { width: 30px; height: 30px; margin-bottom: 14px; fill: none; stroke: #a9c4ff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bits h3 { margin-bottom: 4px; font-size: 23px; line-height: 1.25; }
 
 /* ---- start: the panel is the logo itself ---- */
 #start { margin-top: 46px; }
@@ -190,7 +219,44 @@ main, footer { position: relative; z-index: 1; }
 @-webkit-keyframes spark { 50% { opacity: .75; } }
 @keyframes spark { 50% { opacity: .75; } }
 
+/* ---- update log: like the episodes in the app, with the chosen one on the big screen ---- */
+.new { --k: 92, 138, 255; }
+.better { --k: 64, 190, 176; }
+.fixed { --k: 236, 150, 84; }
+.news-head { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: end; -webkit-align-items: flex-end; align-items: flex-end; -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; margin-bottom: 24px; }
+.news-head p { margin-top: 8px; }
+.news-head .btn { -webkit-flex: none; flex: none; margin-left: 24px; }
+.log { position: relative; min-height: 640px; }
+/* The entries scroll inside this list. The chosen card is placed by .log instead, so the list does not cut it off. */
+.log-list { width: 35.5%; max-height: 640px; margin-left: auto; padding: 2px 6px 2px 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .24) transparent; }
+.up { margin-bottom: 4px; }
+.up summary { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; min-height: 66px; padding: 9px 16px 9px 6px; border-radius: 18px; list-style: none; cursor: pointer; -webkit-transition: background-color .2s; transition: background-color .2s; }
+.up summary::-webkit-details-marker { display: none; }
+.up summary:hover { background: rgba(255, 255, 255, .06); }
+.up[open] summary { background: rgba(var(--k), .24); }
+.up .n { -webkit-flex: none; flex: none; width: 58px; color: rgba(255, 255, 255, .46); font-size: 27px; text-align: center; }
+.up[open] .n { color: #fff; }
+.up .t { min-width: 0; }
+.up .t b { display: block; font-size: 16.5px; font-weight: 600; line-height: 1.35; }
+.up small { display: block; color: #a2a6b6; font-size: 14.5px; }
+.card { position: absolute; left: 0; top: 0; width: 62.3%; padding: 34px 42px 28px; border-radius: 26px; background: #121217; background: radial-gradient(ellipse at 90% 0, rgba(var(--k), .4) 0%, rgba(var(--k), 0) 70%), linear-gradient(#15151b, #121217); }
+.when { color: #c6cad8; font-size: 15.5px; }
+.when em { display: inline-block; height: 28px; margin-right: 12px; padding: 0 13px; border-radius: 14px; background: rgb(var(--k)); color: #0b0b10; font-size: 14.5px; font-style: normal; font-weight: 700; line-height: 28px; }
+.card h3 { margin: 12px 0 20px; font-size: 36px; line-height: 1.08; }
+.card h4 { margin-bottom: 9px; color: #fff; font-size: 16px; font-weight: 700; }
+.facts { display: -webkit-box; display: -webkit-flex; display: flex; margin: 0 -18px 18px; }
+.facts div { -webkit-box-flex: 1; -webkit-flex: 1 1 0; flex: 1 1 0; padding: 0 18px; }
+.facts li { position: relative; margin-bottom: 7px; padding-left: 25px; color: #d3d6e0; line-height: 1.45; }
+.facts li:before { content: ""; position: absolute; left: 0; top: 5px; width: 15px; height: 15px; background: url("star.svg") center/contain no-repeat; }
+.card dl { overflow: hidden; }
+.card dt { float: left; clear: left; width: 128px; padding-top: 5px; color: #a9adbd; font-size: 15.5px; }
+.card dd { margin: 0 0 6px 128px; }
+.card dd i { display: inline-block; margin: 0 7px 7px 0; padding: 5px 14px; border-radius: 17px; background: rgba(var(--k), .3); color: #fff; font-size: 15px; font-style: normal; line-height: 1.5; }
+.card dd ~ dd i { background: rgba(255, 255, 255, .08); color: #d3d6e0; }
+.note { margin-top: 12px; font-size: 15.5px; }
+
 /* ---- questions ---- */
+.news { margin-top: 40px; }
 .ask { max-width: 864px; margin-top: 34px; }
 .ask h2 { margin-bottom: 26px; }
 .ask details { margin-bottom: 10px; border-radius: 16px; background: rgba(255, 255, 255, .055); }
@@ -219,7 +285,16 @@ footer .ribs { opacity: .8; -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0)
   .lead { max-width: 480px; }
   h2 { font-size: 35px; }
   .tell { width: 36%; padding-right: 34px; }
-  .live .slide.on { right: 34px; }
+  .topic { margin-bottom: 14px; }
+  .topic h2 { font-size: 25px; }
+  .code { display: none; }
+  .dock a { padding: 0 15px; }
+  .bits ul { margin: 0 -18px -30px; }
+  .bits li { padding: 0 18px 30px; }
+  .card { padding: 32px 34px 30px; }
+  .card h3 { font-size: 32px; }
+  .facts { display: block; }
+  .facts div { margin-bottom: 22px; }
   .text { padding-left: 40px; }
   .mill { height: 420px; }
   .files li { width: 178px; padding: 12px 15px; }
@@ -234,31 +309,57 @@ footer .ribs { opacity: .8; -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0)
 }
 @media (max-width: 860px) {
   .wrap { padding-left: 20px; padding-right: 20px; }
-  .links { display: none; }
-  .btn.small { margin-left: auto; }
-  .top .wrap { height: 66px; }
+  .top { top: 12px; }
+  .top .wrap, .brand, .btn.small { height: 50px; }
+  .btn.small { padding: 0 21px; line-height: 48px; }
+  .brand img { width: 38px; height: 38px; }
+  .glaze.high { height: 78px; }
+  /* The tabs move to the thumbs, like in the app. */
+  .glaze.low { display: block; }
+  .dock { position: fixed; top: auto; bottom: 14px; height: 58px; padding: 6px; border-radius: 29px; }
+  .dock a { height: 46px; padding: 0 17px; border-radius: 23px; line-height: 46px; }
   .glass { height: 900px; }
   .ribs { background-size: 12.5% 100%; }
   h1 { max-width: 460px; font-size: 48px; }
   h2 { font-size: 31px; }
-  .hero { padding-top: 124px; }
+  .hero { padding-top: 104px; }
   .lead { max-width: 430px; font-size: 18.5px; }
   .show, .pair { display: block; }
   .show { margin-top: 44px; }
-  .tell { width: auto; padding: 0 0 62px; }
-  .live .slide.on { top: 0; right: 0; }
+  .tell { width: auto; padding: 0 0 66px; }
+  .topic h2 { font-size: 27px; }
   .screen { padding: 6px; border-radius: 18px; }
   .shots { border-radius: 13px; }
-  .pair, .room, #start, .ask { margin-top: 10px; padding-top: 86px; }
+  .pair, .room, #start, .news, .ask { margin-top: 10px; padding-top: 86px; }
+  .bits { padding-top: 60px; }
+  .bits li { width: 50%; }
+  .news-head { display: block; }
+  .news-head .btn { margin: 20px 0 0; }
+  .log { min-height: 0; }
+  .log-list { width: auto; max-height: none; padding: 0; overflow: visible; }
+  .up summary:after { content: ""; -webkit-flex: none; flex: none; width: 9px; height: 9px; margin: -5px 6px 0 auto; border: solid #b9bcc8; border-width: 0 2px 2px 0; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+  .up[open] summary { border-radius: 18px 18px 0 0; }
+  .up[open] summary:after { margin-top: 5px; -webkit-transform: rotate(225deg); transform: rotate(225deg); }
+  .up .t { padding-right: 14px; }
+  .card { position: static; width: auto; min-height: 0 !important; margin-bottom: 14px; padding: 22px 22px 20px; border-radius: 0 0 18px 18px; }
+  .card h3 { display: none; }
+  .when { margin-bottom: 18px; }
   .picture { width: auto; }
   .text { padding: 34px 0 0; }
-  footer { margin-top: 96px; }
+  footer { margin-top: 96px; padding-bottom: 116px; }
   .ready { padding: 48px 22px 34px; border-radius: 26px; }
   .ready h2 { font-size: 36px; }
 }
 @media (max-width: 600px) {
   h1 { font-size: 41px; }
-  .hero { padding-top: 312px; }
+  .hero { padding-top: 304px; }
+  .dock { left: 12px; right: 12px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-transform: none; transform: none; }
+  .dock a { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; padding: 0 6px; font-size: 14.5px; text-align: center; }
+  .bits ul { display: block; margin: 0; }
+  .bits li { position: relative; width: auto; padding: 0 0 26px 48px; }
+  .bits svg { position: absolute; left: 0; top: 1px; }
+  .card dt { float: none; width: auto; padding: 0 0 7px; }
+  .card dd { margin-left: 0; }
   .glass { height: 760px; }
   .glass:after { background: linear-gradient(to bottom, rgba(8, 8, 10, 0) 34%, rgba(8, 8, 10, .74) 47%, #08080a 98%); }
   .show { margin-top: 56px; }
@@ -295,6 +396,7 @@ footer .ribs { opacity: .8; -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0)
 }
 /* Too much for an old iPad, nice everywhere else. */
 @supports (backdrop-filter: blur(1px)) {
-  .top.down { background: rgba(10, 10, 13, .8); backdrop-filter: blur(18px) saturate(1.4); }
+  .brand, .dock, .code { background: rgba(28, 28, 33, .72); backdrop-filter: blur(16px) saturate(1.5); }
+  .lit .brand, .lit .dock, .lit .code { background: none; backdrop-filter: none; }
   html { scroll-behavior: smooth; }
 }

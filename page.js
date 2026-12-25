@@ -1,11 +1,14 @@
-/* The landing page of Rustflix: the star behind the glass, the pictures, and the film that changes screens.
-   Plain ES5 without libraries, so the iPad 4 can run it too. */
+/* The landing page of Rustflix: the star behind the glass, the pictures, the film that changes screens, the update log
+   and the bar. Plain ES5 without libraries, so the iPad 4 can run it too. */
 (function () {
   'use strict';
 
   var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function id(name) { return document.getElementById(name); }
+  function all(query) { return document.querySelectorAll(query); }
   function each(list, fn) { for (var i = 0; i < list.length; i++) { fn(list[i], i); } }
+  /* The bar is redrawn only when something moves behind it. */
+  function stir(ms, fresh) { if (window.Glass) { window.Glass.wake(ms, fresh); } }
   function seen(node) { var r = node.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }
 
   /* ---- fine grain, so dark gradients show no steps ---- */
@@ -34,7 +37,7 @@
     { a: '92, 138, 255', spots: [[0.84, 0.32, 0.54, '58, 108, 236'], [0.56, 0.64, 0.42, '40, 154, 160'], [1.04, 0.66, 0.42, '40, 60, 190'], [0.56, 0.05, 0.36, '64, 62, 150']] }
   ];
   var ZOOM = 2.3, SCALE = 0.5, STAR = 256;
-  var glass = id('glass'), canvas = id('light'), ctx = canvas.getContext('2d'), view = document.createElement('canvas'), vx = view.getContext('2d');
+  var glass = id('glass'), canvas = id('light'), SOFT = { willReadFrequently: true }, ctx = canvas.getContext('2d', SOFT), view = document.createElement('canvas'), vx = view.getContext('2d', SOFT);
   var star = new Image(), glow = null, rooms = [], ribs = 14, W = 0, H = 0, edge = 0, is = 0, was = 0, since = -9999, last = 0, spent = 0, drawn = 0, from = 0, tired = 0;
 
   function sheet(w, h) {
@@ -138,6 +141,7 @@
     last = now;
     began = window.performance.now();
     draw(now);
+    if (window.pageYOffset < 760) { stir(30); }
     if (!drawn) { from = now; }
     spent += window.performance.now() - began;
     drawn++;
@@ -153,8 +157,7 @@
 
   /* ---- three pictures ---- */
 
-  var steps = id('steps'), tell = id('tell'), shots = id('shots').querySelectorAll('img'), slides = tell.querySelectorAll('.slide');
-  var dots = steps.querySelectorAll('button:not(.pause)'), pause = id('pause'), held = calm;
+  var tell = id('tell'), shots = id('shots').querySelectorAll('img'), topics = tell.querySelectorAll('.topic'), pause = id('pause'), held = calm;
 
   function bring(n) {
     var img = shots[n];
@@ -168,20 +171,23 @@
   function show(n) {
     bring(n);
     each(shots, function (s, i) { s.className = i === n ? 'on' : ''; });
-    each(slides, function (s, i) { s.className = i === n ? 'slide on' : 'slide'; });
-    each(dots, function (d, i) { d.className = i === n ? 'on' : ''; d.setAttribute('aria-current', i === n ? 'true' : 'false'); });
+    each(topics, function (t, i) {
+      t.className = i === n ? 'topic on' : 'topic';
+      t.querySelector('button').setAttribute('aria-expanded', i === n ? 'true' : 'false');
+    });
     document.documentElement.style.setProperty('--a', LIGHT[n].a);
     was = is;
     is = n;
     since = calm ? -9999 : window.performance.now();
     if (calm) { draw(since); }
+    stir(1600);
   }
 
   function hold(on) {
     held = on;
-    steps.className = on ? 'steps still' : 'steps';
+    tell.className = on ? 'tell live still' : 'tell live';
     pause.setAttribute('aria-label', on ? 'Go through the pictures' : 'Pause the pictures');
-    pause.querySelector('path').setAttribute('d', on ? 'M7 4.500l13 7.500-13 7.500z' : 'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z');
+    pause.querySelector('path').setAttribute('d', on ? 'M7 4.5l13 7.5-13 7.5z' : 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z');
   }
 
   function next() {
@@ -192,24 +198,35 @@
     show(n);
   }
 
-  each(dots, function (d, i) {
-    d.onclick = function () { hold(true); show(i); };
+  each(topics, function (t, i) {
+    var turned = 0;
+    t.querySelector('button').onclick = function () { hold(true); show(i); };
+    /* The line below the text has filled up: on to the next picture. Old Safari reports it under its own name as well. */
     each(['animationend', 'webkitAnimationEnd'], function (name) {
-      d.addEventListener(name, function () { if (d.className === 'on' && !d.done) { d.done = true; setTimeout(function () { d.done = false; }, 60); next(); } }, false);
+      t.addEventListener(name, function () {
+        var now = window.performance.now();
+        if (t.className === 'topic on' && now - turned > 900) { turned = now; next(); }
+      }, false);
     });
   });
   pause.onclick = function () { hold(!held); };
 
-  /* The texts lie on top of each other; the tallest one decides the height. */
+  /* Room for the longest text, so that nothing below moves when the topics change. */
   function measure() {
-    var tallest = 0;
-    each(slides, function (s) { tallest = Math.max(tallest, s.offsetHeight); });
-    tell.style.minHeight = tallest + 104 + 'px';
+    var tallest = 0, now = 0, whole;
+    each(topics, function (t, i) {
+      var h = t.querySelector('.more').scrollHeight;
+      tallest = Math.max(tallest, h);
+      if (i === is) { now = t.querySelector('.more').offsetHeight; }
+    });
+    tell.style.minHeight = '';
+    whole = pause.offsetTop + pause.offsetHeight;
+    tell.style.minHeight = window.innerWidth > 860 ? '' : Math.ceil(whole - now + tallest) + 'px';
   }
 
   /* ---- one film, many screens ---- */
 
-  var scene = id('scene'), devices = scene.querySelectorAll('.dev'), film = id('film'), bar = id('time'), lamp = id('shine'), current = 0, clock = 28, LENGTH = 90;
+  var scene = id('scene'), devices = scene.querySelectorAll('.dev'), hint = id('hint'), film = id('film'), bar = id('time'), lamp = id('shine'), current = 0, clock = 28, LENGTH = 90;
 
   function shine() {
     var d = devices[current], move = 'translate(' + (d.offsetLeft + d.offsetWidth / 2) + 'px, ' + (d.offsetTop + d.offsetHeight / 2 - scene.clientHeight + 210) + 'px)';
@@ -227,7 +244,10 @@
     /* Moving it would start its layers from the beginning, so they are told how long they have been running. */
     each(film.querySelectorAll('svg'), function (layer) { layer.style.webkitAnimationDelay = layer.style.animationDelay = -clock + 's'; });
     devices[n].querySelector('.glassy').appendChild(film);
+    hint.querySelector('b').textContent = devices[n].querySelector('.name').textContent;
+    hint.querySelector('span').textContent = devices[n].getAttribute('data-note');
     shine();
+    stir(1000);
   }
 
   each(devices, function (d, i) { d.onclick = function () { goOn(i); }; });
@@ -265,9 +285,166 @@
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(function () { say(true); }, byHand); } else { byHand(); }
   };
 
+  /* ---- update log: the list on one side, the chosen update on the other; on phones it unfolds in the list ---- */
+
+  var log = id('log'), updates = log.querySelectorAll('.up');
+
+  function wideLog() { return window.innerWidth > 860; }
+
+  function open(up) {
+    each(updates, function (u) { u.open = u === up; });
+    stir(300);
+  }
+
+  each(updates, function (up) {
+    up.querySelector('summary').onclick = function (e) {
+      e.preventDefault();
+      if (!up.open) { open(up); } else if (!wideLog()) { up.open = false; stir(300); }
+    };
+  });
+
+  /* As tall as the longest entry, so that the page does not jump while someone reads through them. */
+  function fitLog() {
+    var tallest = 0, shown = null;
+    log.style.minHeight = id('log-list').style.maxHeight = '';
+    if (!wideLog()) { return; }
+    each(updates, function (u) { if (u.open) { shown = u; } });
+    each(updates, function (u) {
+      u.open = true;
+      tallest = Math.max(tallest, u.querySelector('.card').offsetHeight);
+      u.open = u === shown;
+    });
+    /* Opening one closes the others by itself in newer browsers. */
+    if (shown) { shown.open = true; }
+    log.style.minHeight = id('log-list').style.maxHeight = tallest + 'px';
+    each(updates, function (u) { u.querySelector('.card').style.minHeight = tallest + 'px'; });
+  }
+
+  /* Smoothly after a click; at once when the page opens with such an address, where the browser scrolls as well. */
+  function goTo(node, smooth) {
+    var root = document.documentElement;
+    if (!smooth) { root.style.scrollBehavior = 'auto'; }
+    window.scrollTo(0, node.getBoundingClientRect().top + window.pageYOffset - (wideLog() ? 0 : 76));
+    root.style.scrollBehavior = '';
+  }
+
+  /* Links such as #update-10 open that entry. */
+  function linked(smooth) {
+    var up = /^#update-\d+$/.test(location.hash) && document.querySelector(location.hash);
+    if (!up) { return; }
+    open(up);
+    if (wideLog()) {
+      goTo(id('updates'), smooth);
+      id('log-list').scrollTop = up.offsetTop - id('log-list').offsetTop - 60;
+    } else {
+      goTo(up, smooth);
+    }
+  }
+  window.addEventListener('hashchange', function () { linked(false); }, false);
+  each(all('a[href^="#update-"]'), function (a) {
+    a.onclick = function (e) {
+      e.preventDefault();
+      history.pushState(null, '', a.getAttribute('href'));
+      linked(true);
+    };
+  });
+
+  /* ---- the bar ---- */
+
+  var tabs = id('dock').querySelectorAll('a'), places = [], reading = null, pointed = null;
+  each(tabs, function (tab) { places.push(document.querySelector(tab.getAttribute('href'))); });
+
+  function mark() {
+    var tab = pointed || reading;
+    each(tabs, function (t) { t.className = t === tab ? 'on' : ''; });
+    if (window.Glass) { window.Glass.select(tab); }
+  }
+
+  /* The tab of the part that crosses the upper half of the window. */
+  function scrolled() {
+    var line = window.innerHeight * 0.42, found = null, start = id('start').getBoundingClientRect();
+    each(places, function (p, i) { if (p.getBoundingClientRect().top < line) { found = tabs[i]; } });
+    /* The panel to get Rustflix has no tab, it has the white button. */
+    if (start.top < line && start.bottom > line) { found = null; }
+    if (found === reading) { return; }
+    reading = found;
+    each(tabs, function (t) { if (t === found) { t.setAttribute('aria-current', 'true'); } else { t.removeAttribute('aria-current'); } });
+    mark();
+  }
+
+  if (window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+    each(tabs, function (t) { t.onmouseenter = function () { pointed = t; mark(); }; });
+    id('dock').onmouseleave = function () { pointed = null; mark(); };
+  }
+
+  /* What the glass sees behind it, from back to front. The colours are those of page.css. */
+  function behind() {
+    var parts = [], sign = star;
+    function add(query, look) { each(all(query), function (node) { var part = {}, k; for (k in look) { if (look.hasOwnProperty(k)) { part[k] = look[k]; } } part.node = node; parts.push(part); }); }
+    function wash(c, w, h, base, spots) {
+      var g = c.createLinearGradient(base[0] * w, 0, 0, h);
+      each(base[1], function (color, i) { g.addColorStop(i / (base[1].length - 1), color); });
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      each(spots, function (s) {
+        c.save();
+        c.translate(s[0] * w, s[1] * h);
+        c.scale(s[2] * w, s[3] * h);
+        g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, 'rgba(' + s[4] + ', ' + s[5] + ')');
+        g.addColorStop(1, 'rgba(' + s[4] + ', 0)');
+        c.fillStyle = g;
+        c.fillRect(-9, -9, 18, 18);
+        c.restore();
+      });
+    }
+    add('.screen', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0, ['#15151a', '#0c0c10']], []); } });
+    add('#shots img', { radius: 16, fades: true });
+    add('.mill', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0.6, ['#1b2f86', '#4a68c8', '#86a6ee']], [[1, 0, 0.78, 0.9, '127, 214, 221', 1], [0, 1, 0.8, 0.8, '13, 26, 85', 1]]); } });
+    add('.files li, .out', { solid: [1, 1, 1, 1] });
+    add('.pc', { radius: 28, paint: function (c, w, h) { wash(c, w, h, [0, ['#0d2174', '#4f68c0']], []); if (sign.width) { c.drawImage(sign, w * 0.24, h * 0.12, w * 0.52, h * 0.52); } } });
+    add('.scene', { radius: 28, paint: function (c, w, h) { wash(c, w, h, [0, ['#0c0c11', '#14141b', '#0e0e13']], []); } });
+    add('#shine', { paint: function (c, w, h) { wash(c, w, h, [0, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']], [[0.5, 0.5, 0.49, 0.49, '248, 146, 128', 0.5], [0.5, 0.5, 0.36, 0.36, '168, 98, 176', 0.4]]); } });
+    add('.dev .case', { solid: [0.06, 0.06, 0.08, 1] });
+    add('.ipad .case', { solid: [0.76, 0.77, 0.8, 1] });
+    add('#film', { paint: function (c, w, h) { wash(c, w, h, [0, ['#141c52', '#5b3f86', '#d9687a', '#241b46', '#0d0a1f']], [[0.74, 0.32, 0.2, 0.34, '255, 225, 190', 0.8]]); } });
+    add('.ready', { radius: 32, paint: function (c, w, h) { wash(c, w, h, [0, ['#0c1f70', '#2a429c', '#5069c4']], [[0.5, 0.17, 0.42, 0.42, '120, 146, 232', 0.8]]); } });
+    add('.ready .star', { paint: function (c, w, h) { if (sign.width) { c.drawImage(sign, 0, 0, w, h); } } });
+    add('.ready li', { solid: [0.013, 0.023, 0.086, 0.42] });
+    each([['new', '92, 138, 255'], ['better', '64, 190, 176'], ['fixed', '236, 150, 84']], function (kind) {
+      add('.' + kind[0] + ' .card', { radius: 26, paint: function (c, w, h) { wash(c, w, h, [0, ['#15151b', '#121217']], [[0.9, 0, 0.7, 0.7, kind[1], 0.4]]); } });
+    });
+    add('.ask details', { solid: [0.055, 0.055, 0.058, 0.055] });
+    add('h1, h2, h3, .topic button', {});
+    add('main .btn.main', { solid: [1, 1, 1, 1] });
+    return parts;
+  }
+
+  /* The start of the page as the glass sees it: the star and its light, darker towards the text, as in page.css. */
+  var sky = {
+    height: function () { return glass.clientHeight; },
+    paint: function (c, w, h, top, high) {
+      var full = glass.clientHeight, k = H / full, small = W < 301, y = (top + high / 2) / full, from = Math.max(0, top), g;
+      var fade = small ? (y < 0.34 ? 0 : y < 0.47 ? (y - 0.34) / 0.13 * 0.74 : 0.74 + (y - 0.47) / 0.51 * 0.26) : (y - 0.52) / 0.46;
+      c.globalAlpha = 1;
+      c.fillStyle = '#08080a';
+      c.fillRect(0, 0, w, h);
+      c.drawImage(canvas, 0, from * k, W, Math.max(1, Math.min(H - from * k, (top + high - from) * k)), 0, (from - top) / high * h, w, (top + high - from) / high * h);
+      if (!small) {
+        g = c.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, 'rgba(8, 8, 10, .84)');
+        g.addColorStop(0.3, 'rgba(8, 8, 10, .6)');
+        g.addColorStop(0.62, 'rgba(8, 8, 10, 0)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+      }
+      c.fillStyle = 'rgba(8, 8, 10, ' + Math.max(0, Math.min(1, fade)) + ')';
+      c.fillRect(0, 0, w, h);
+    }
+  };
+
   /* ---- start ---- */
 
-  function scrolled() { id('top').className = window.pageYOffset > 24 ? 'top down' : 'top'; }
   var wide = 0;
   function resized() {
     /* Phones report a new height whenever their address bar hides; only a new width matters. */
@@ -275,17 +452,18 @@
     wide = window.innerWidth;
     size();
     measure();
+    fitLog();
     shine();
     draw(window.performance.now());
+    scrolled();
   }
   window.addEventListener('scroll', scrolled, false);
   window.addEventListener('resize', resized, false);
-  window.addEventListener('load', function () { bring(1); bring(2); wide = 0; resized(); }, false);
-  steps.hidden = false;
-  tell.className = 'tell live';
+  window.addEventListener('load', function () { bring(1); bring(2); wide = 0; resized(); linked(false); setTimeout(function () { linked(false); }, 120); stir(400, true); }, false);
+  pause.hidden = false;
   hold(calm);
   show(0);
   resized();
-  scrolled();
+  if (window.Glass) { window.Glass.start([id('brand'), id('dock'), id('code')], behind(), sky); mark(); }
   if (!calm) { window.requestAnimationFrame(loop); }
 }());
