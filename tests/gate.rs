@@ -20,7 +20,11 @@ async fn pages_api_and_guards() {
     let home = s.get("/").await;
     assert_eq!(home.status(), 200);
     assert!(home.headers()[header::CONTENT_TYPE].to_str().unwrap().starts_with("text/html"));
-    assert!(home.headers().contains_key(header::CONTENT_SECURITY_POLICY));
+    // Firefox plays HLS with hls.js, which works in a worker.
+    assert!(home.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap().contains("worker-src 'self' blob:"));
+    let player = s.get("/hls.min.js").await;
+    assert_eq!(player.headers()[header::CONTENT_TYPE], "application/javascript; charset=utf-8");
+    assert!(player.text().await.unwrap().contains(".Hls="));
     // Deep links are pages of the app; unknown API paths are not.
     assert_eq!(s.get("/watch/conn-1/abc").await.status(), 200);
     assert_eq!(s.get("/api/nope").await.status(), 404);

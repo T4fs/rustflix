@@ -7,7 +7,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=build.rs");
     let to = env::var("OUT_DIR").expect("Cargo sets OUT_DIR");
-    for file in ["index.html", "app.css", "app.js", "icon.png"] {
+    for file in ["index.html", "app.css", "app.js", "icon.png", "hls.min.js"] {
         let from = Path::new("web/dist").join(file);
         fs::copy(&from, Path::new(&to).join(file)).unwrap_or_else(|e| panic!("{}: {e}. Run `node web/build.js` first.", from.display()));
     }

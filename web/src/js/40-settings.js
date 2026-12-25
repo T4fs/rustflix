@@ -466,7 +466,7 @@ RF.tabs.diagnostics = function (root) {
       ['FFmpeg', d.ffmpeg ? d.ffmpeg_version + ', ' + d.ffmpeg : 'Not found'], ['Converts with', d.encoder + ' at ' + d.encoder_speed + '× real time, up to ' + d.transcode_height + 'p'],
       ['Headless sniffer', d.browser || 'No Chrome, Edge or Brave found'], ['Conversions running', d.running_transcodes], ['Cache', d.cache_mb + ' MB'],
       ['This browser', d.your_browser], ['Screen', window.innerWidth + ' × ' + window.innerHeight + ', scale ' + (window.devicePixelRatio || 1)],
-      ['HLS video', video.canPlayType('application/vnd.apple.mpegurl') ? 'Yes' : 'No'], ['H.264 High 4.1', video.canPlayType('video/mp4; codecs="avc1.640029, mp4a.40.2"') ? 'Yes' : 'No']
+      ['HLS video', RF.hls.own ? 'Yes' : RF.hls.helped ? 'Yes, with hls.js' : 'No'], ['H.264 High 4.1', video.canPlayType('video/mp4; codecs="avc1.640029, mp4a.40.2"') ? 'Yes' : 'No']
     ];
     for (i = 0; i < rows.length; i++) { table.appendChild(RF.el('tr', null, [RF.el('td', null, rows[i][0]), RF.el('td', null, String(rows[i][1]))])); }
     root.appendChild(RF.el('section.panel', null, [

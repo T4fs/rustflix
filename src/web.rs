@@ -10,11 +10,12 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 /// The copy made by build.rs, used when `web/dist` is missing.
-const BUILT_IN: [(&str, &[u8]); 4] = [
+const BUILT_IN: [(&str, &[u8]); 5] = [
     ("index.html", include_bytes!(concat!(env!("OUT_DIR"), "/index.html"))),
     ("app.css", include_bytes!(concat!(env!("OUT_DIR"), "/app.css"))),
     ("app.js", include_bytes!(concat!(env!("OUT_DIR"), "/app.js"))),
     ("icon.png", include_bytes!(concat!(env!("OUT_DIR"), "/icon.png"))),
+    ("hls.min.js", include_bytes!(concat!(env!("OUT_DIR"), "/hls.min.js"))),
 ];
 
 fn mime(path: &str) -> &'static str {
@@ -44,8 +45,8 @@ fn serve(path: &str, file: Vec<u8>, headers: &HeaderMap) -> Response {
         return (StatusCode::NOT_MODIFIED, common).into_response();
     }
     let security = [
-        // Everything the page needs comes from this server.
-        (header::CONTENT_SECURITY_POLICY, "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'self'"),
+        // Everything the page needs comes from this server. hls.js starts its worker from a blob.
+        (header::CONTENT_SECURITY_POLICY, "default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'self'"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "same-origin"),
     ];

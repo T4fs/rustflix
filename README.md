@@ -170,11 +170,11 @@ Every phone and tablet with **Android 5 or later**. Update Chrome first, to the 
 | Device | Models |
 |---|---|
 | **Windows** | Every PC, laptop and tablet with Windows 10 or 11, Surface included |
-| **Linux** | Every PC with a current Chrome or Edge |
+| **Linux** | Every PC with a current Firefox, Zen, Chrome or Edge |
 | **Chromebook** | Every model that still gets updates |
-| **Steam Deck** | In desktop mode, with Chrome or Edge |
+| **Steam Deck** | In desktop mode, with Firefox, Chrome or Edge |
 
-Chrome 142 or newer, a current Edge, and Safari play everything. Firefox opens every page and plays MP4 files, but not converted videos or HLS streams.
+Firefox, Zen, Chrome, Edge and Safari play everything, converted videos and HLS streams included. Firefox and Zen have no HLS player of their own, so Rustflix brings one along for them. It was tested in Zen, which is built on Firefox.
 
 ### 📺 TVs, consoles and headsets
 
@@ -308,7 +308,8 @@ request and its files are deleted.
 |---|---|
 | **Server** | One Rust program with Axum. The database (SQLite) is built in |
 | **Video** | FFmpeg, with x264 or the encoder of your NVIDIA, Intel or AMD graphics, whichever is fastest |
-| **Pages** | 117 KB of hand-written ES5. No framework, and everything comes from your own PC |
+| **Pages** | 125 KB of hand-written ES5. No framework, and everything comes from your own PC |
+| **Firefox and Zen** | [hls.js](https://github.com/video-dev/hls.js) plays HLS there. Browsers that can do it themselves, like Safari on the iPad, never load it |
 | **Glass** | [06-glass.js](web/src/js/06-glass.js), the optics of [liquid-rust](https://github.com/al1h3n/liquid-rust) translated to WebGL 1 |
 | **Tests** | 111, from single rules up to connecting, browsing, playing and converting |
 
@@ -341,7 +342,7 @@ you allow it for that connection.
 
 Rustflix comes without content. It plays your own files and the sources you connect, and you are responsible for those: only connect what you are allowed to watch. It does not get around copy protection.
 
-[MIT License](LICENSE). Built on ideas and code from [rustyfin](https://github.com/mensonones/rustyfin), [shizu](https://github.com/iori-rs/shizu) and [liquid-rust](https://github.com/al1h3n/liquid-rust), all MIT.
+[MIT License](LICENSE). Built on ideas and code from [rustyfin](https://github.com/mensonones/rustyfin), [shizu](https://github.com/iori-rs/shizu) and [liquid-rust](https://github.com/al1h3n/liquid-rust), all MIT. It also comes with [hls.js](https://github.com/video-dev/hls.js), under the [Apache License 2.0](web/src/hls.LICENSE.txt).
 
 ---
 

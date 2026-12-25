@@ -1,10 +1,10 @@
-/* Title page with the player. iOS 10 has no MediaSource, so the <video> element plays HLS or MP4 by itself. */
+/* Title page with the player. The <video> element plays HLS or MP4 by itself; where it cannot play HLS, RF.hls helps. */
 
 RF.pages.watch = function (root, route) {
   var source = route.parts[1], item = route.parts[2];
   var details = null, order = [], episode = null, streams = [], stream = null;
   var mode = 'direct', audio = 0, dub = '', subtitle = -1, wantSeek = 0, tried = {};
-  var watched = {}, positions = {}, heart = null, checkTimer = null, video, streamRequest = null, matches = [], series = [];
+  var watched = {}, positions = {}, heart = null, checkTimer = null, video, helper = null, streamRequest = null, matches = [], series = [];
   var stage = RF.el('div.stage-in'), now = RF.el('div.now'), seasonBox = RF.el('section.seasons'), strip = RF.el('div.strip'), about = RF.el('div.about');
   /* On wide screens the episodes stand beside the player, otherwise below. */
   var drawer = RF.el('section.drawer'), layout = RF.el('div.watch', null, [
@@ -40,6 +40,7 @@ RF.pages.watch = function (root, route) {
 
   function unload() {
     clearTimeout(checkTimer);
+    if (helper) { helper.stop(); helper = null; }
     video.pause();
     while (video.firstChild) { video.removeChild(video.firstChild); }
     video.removeAttribute('src');
@@ -56,8 +57,16 @@ RF.pages.watch = function (root, route) {
     for (i = 0; i < video.textTracks.length; i++) { video.textTracks[i].mode = i === subtitle ? 'showing' : 'disabled'; }
   }
 
+  function begin() {
+    var promise;
+    setTimeout(showSubtitle, 0);
+    promise = video.play();
+    /* Without a fresh tap iOS refuses to start; its own play button is visible then. */
+    if (promise && promise['catch']) { promise['catch'](function () {}); }
+  }
+
   function play(next, nextMode, at) {
-    var url, i, t, promise;
+    var url, i, t, hls;
     if (stream && mode === 'safe' && (next !== stream || nextMode !== 'safe')) { stopTranscode(); }
     stream = next;
     mode = nextMode;
@@ -66,8 +75,9 @@ RF.pages.watch = function (root, route) {
     unload();
     if (!video.parentNode) { stage.appendChild(video); }
     url = mode === 'safe' ? stream.safe_url + RF.query({ client: RF.client, audio: audio, t: wantSeek ? Math.floor(wantSeek) : '' }) : stream.direct_url;
-    if (/\.m3u8/.test(url) && !video.canPlayType('application/vnd.apple.mpegurl')) {
-      message([RF.el('p', null, 'This browser cannot play HLS video. Open Rustflix in Safari, or in a current Chrome or Edge.')]);
+    hls = /\.m3u8/.test(url) && !RF.hls.own;
+    if (hls && !RF.hls.helped) {
+      message([RF.el('p', null, 'This browser cannot play HLS video. Open Rustflix in a current Firefox, Chrome, Edge or Safari.')]);
       return;
     }
     if (subtitle >= stream.subtitles.length) { subtitle = -1; }
@@ -75,12 +85,13 @@ RF.pages.watch = function (root, route) {
       t = stream.subtitles[i];
       video.appendChild(RF.el('track', { kind: 'subtitles', src: t.url, label: t.label, srclang: t.language || 'en' }));
     }
-    video.src = url;
-    video.load();
-    setTimeout(showSubtitle, 0);
-    promise = video.play();
-    /* Without a fresh tap iOS refuses to start; its own play button is visible then. */
-    if (promise && promise['catch']) { promise['catch'](function () {}); }
+    if (hls) {
+      helper = RF.hls.play(video, url, wantSeek, begin, function () { recover('This stream does not play directly.'); });
+    } else {
+      video.src = url;
+      video.load();
+      begin();
+    }
     controls();
   }
 
@@ -108,6 +119,15 @@ RF.pages.watch = function (root, route) {
     }));
   }
 
+  /* The video may have no sound at all, or sound this browser cannot play. Only the PC can tell. */
+  function findSound() {
+    var quiet = stream;
+    if (tried[quiet.id] || !quiet.safe_url) { return; }
+    RF.get('/api/streams/' + quiet.id + '/check', null, RF.live(function (error, data) {
+      if (!error && stream === quiet && mode === 'direct' && data.details.audio.length) { recover('This browser cannot play the sound.'); }
+    }));
+  }
+
   video.onloadedmetadata = seek;
   video.oncanplay = seek;
   video.onplaying = function () {
@@ -115,11 +135,13 @@ RF.pages.watch = function (root, route) {
     clearTimeout(checkTimer);
     /* Sound without a picture means the video codec is not supported. */
     checkTimer = setTimeout(function () {
-      if (mode === 'direct' && !video.paused && video.videoWidth === 0) { recover('No picture.'); }
+      if (mode !== 'direct' || video.paused) { return; }
+      if (video.videoWidth === 0) { recover('No picture.'); } else if (helper && helper.silent()) { findSound(); }
     }, 4000);
   };
   video.onerror = function () {
-    if (video.getAttribute('src')) { recover('This stream does not play directly.'); }
+    /* The helper repairs what it can and reports the rest. */
+    if (video.getAttribute('src') && !helper) { recover('This stream does not play directly.'); }
   };
 
   /* ---- progress ---- */
@@ -457,6 +479,8 @@ RF.pages.watch = function (root, route) {
   };
 
   function open() {
+    /* Fetched now, so it does not delay the start of the video. */
+    if (RF.hls.helped) { RF.hls.load(function () {}); }
     message([RF.el('div.spin'), 'Loading']);
     RF.get('/api/details', { source: source, item: item }, RF.live(function (error, data) {
       var i, j, p, wanted, last;
