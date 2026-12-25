@@ -16,7 +16,8 @@
 <meta property="og:url" content="https://t4fs.github.io/rustflix/">
 <meta property="og:image" content="https://t4fs.github.io/rustflix/media/home.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="page.css">
+<!-- Raise the number behind page.css, glass.js and page.js whenever they change; browsers keep the old ones for a while. -->
+<link rel="stylesheet" href="page.css?3">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -32,8 +33,8 @@
   </div>
 </header>
 
-<!-- The star behind ribbed glass, lit by the picture below. page.js draws it. -->
-<div class="glass" id="glass" aria-hidden="true"><canvas id="light"></canvas><i class="ribs"></i><i class="grain"></i></div>
+<!-- The star in front of ribbed glass. page.js draws the light behind the glass in the colours of the picture below. -->
+<div class="glass" id="glass" aria-hidden="true"><canvas id="light"></canvas><i class="ribs"></i><i class="grain"></i><span class="lamp" id="lamp"><i></i><img src="media/star.png" width="390" height="390" alt=""></span></div>
 
 <main id="main">
   <section class="hero wrap">
@@ -325,7 +326,7 @@
     <p class="fine">Real screenshots. Covers and film stills belong to their owners and are not part of Rustflix.</p>
   </div>
 </footer>
-<script src="glass.js"></script>
-<script src="page.js"></script>
+<script src="glass.js?3"></script>
+<script src="page.js?3"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* The landing page of Rustflix: the star behind the glass, the pictures, the film that changes screens, the update log
+/* The landing page of Rustflix: the light behind the glass, the pictures, the film that changes screens, the update log
    and the bar. Plain ES5 without libraries, so the iPad 4 can run it too. */
 (function () {
   'use strict';
@@ -26,7 +26,7 @@
     each(document.querySelectorAll('.grain'), function (g) { g.style.backgroundImage = url; });
   }());
 
-  /* ---- the star behind ribbed glass ----
+  /* ---- the light behind ribbed glass ----
      The view behind the glass is drawn first, already squeezed sideways. Each rib then copies its own part of it, wider
      than the rib itself, as real ribbed glass does. Copying needs no scaling, so it is cheap even without a graphics card. */
 
@@ -36,9 +36,9 @@
     { a: '216, 50, 50', spots: [[0.86, 0.3, 0.56, '186, 30, 34'], [0.55, 0.62, 0.42, '196, 142, 62'], [1.02, 0.7, 0.4, '150, 24, 40'], [0.52, 0.04, 0.34, '92, 40, 52']] },
     { a: '92, 138, 255', spots: [[0.84, 0.32, 0.54, '58, 108, 236'], [0.56, 0.64, 0.42, '40, 154, 160'], [1.04, 0.66, 0.42, '40, 60, 190'], [0.56, 0.05, 0.36, '64, 62, 150']] }
   ];
-  var ZOOM = 2.3, SCALE = 0.5, STAR = 256;
+  var ZOOM = 2.3, SCALE = 0.5;
   var glass = id('glass'), canvas = id('light'), SOFT = { willReadFrequently: true }, ctx = canvas.getContext('2d', SOFT), view = document.createElement('canvas'), vx = view.getContext('2d', SOFT);
-  var star = new Image(), glow = null, rooms = [], ribs = 14, W = 0, H = 0, edge = 0, is = 0, was = 0, since = -9999, last = 0, spent = 0, drawn = 0, from = 0, tired = 0;
+  var star = new Image(), lamp = { x: 0, y: 0, r: 0 }, rooms = [], ribs = 14, W = 0, H = 0, edge = 0, is = 0, was = 0, since = -9999, last = 0, spent = 0, drawn = 0, from = 0, tired = 0;
 
   function sheet(w, h) {
     var c = document.createElement('canvas');
@@ -66,65 +66,50 @@
   }
 
   function size() {
-    var w = glass.clientWidth, h = glass.clientHeight, rib;
+    var w = glass.clientWidth, h = glass.clientHeight, logo = id('lamp'), rib;
     ribs = w > 860 ? 14 : 8;
     /* Whole pixels per rib, so that neighbours fit without a seam. */
     rib = Math.round(w * SCALE / ribs);
     W = canvas.width = rib * ribs;
     H = canvas.height = Math.round(h * SCALE);
     edge = rib * (ZOOM - 1) / 2;
+    /* The star itself is a picture in front of the glass. Its glow lies right behind it. */
+    lamp = { x: (logo.offsetLeft + logo.offsetWidth / 2) * W / w, y: (logo.offsetTop + logo.offsetHeight / 2) * SCALE, r: logo.offsetWidth * 0.78 * SCALE };
     view.width = Math.ceil((W + 2 * edge) / ZOOM) + 1;
     view.height = H;
     rooms = [];
     each(LIGHT, function (l) { rooms.push(room(l)); });
   }
 
-  /* The star as light instead of paper: its shape in several blurs, laid on top of each other. Shrinking and enlarging
-     does the blurring, because older Safari cannot do it on a canvas. Bright in the middle, fading towards the tips. */
-  function soften() {
-    var c = sheet(STAR, STAR), x = c.getContext('2d'), fade = x.createRadialGradient(STAR / 2, STAR / 2, STAR * 0.08, STAR / 2, STAR / 2, STAR * 0.42);
-    x.globalCompositeOperation = 'lighter';
-    x.imageSmoothingQuality = 'high';
-    each([[20, 0.42], [44, 0.34], [110, 0.42], [STAR, 0.5]], function (step) {
-      var n = step[0], small = sheet(n, n);
-      small.getContext('2d').drawImage(star, n * 0.1, n * 0.1, n * 0.8, n * 0.8);
-      x.globalAlpha = step[1];
-      x.drawImage(small, 0, 0, STAR, STAR);
-    });
-    x.globalAlpha = 1;
-    x.globalCompositeOperation = 'destination-in';
-    fade.addColorStop(0, '#000');
-    fade.addColorStop(1, 'rgba(0, 0, 0, .3)');
-    x.fillStyle = fade;
-    x.fillRect(0, 0, STAR, STAR);
-    glow = c;
+  /* The glow of the star in one colour. */
+  function shed(color, strength) {
+    var r = lamp.r * 1.9, g = vx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, 'rgba(255, 255, 255, .5)');
+    g.addColorStop(0.16, 'rgba(' + color + ', .72)');
+    g.addColorStop(0.5, 'rgba(' + color + ', .26)');
+    g.addColorStop(1, 'rgba(' + color + ', 0)');
+    vx.globalAlpha = Math.max(0, Math.min(1, strength));
+    vx.fillStyle = g;
+    vx.fillRect(-r, -r, 2 * r, 2 * r);
   }
 
   function draw(now) {
     /* A frame may carry a time from just before the change, hence the lower limit. */
-    var mix = Math.max(0, Math.min(1, (now - since) / 1400)), t = calm ? 0 : (tired || now) / 1000, small = W < 301, rib = W / ribs, i, g;
-    var x = edge + W * (small ? 0.5 : 0.69) + Math.sin(t * 0.21) * W * (small ? 0.05 : 0.03), y = (small ? 184 : 236) * SCALE + Math.cos(t * 0.17) * 9 * SCALE, r = (small ? 176 : 285) * SCALE;
+    var mix = Math.max(0, Math.min(1, (now - since) / 1400)), t = calm ? 0 : (tired || now) / 1000, rib = W / ribs, i;
     vx.setTransform(1, 0, 0, 1, 0, 0);
     vx.globalCompositeOperation = 'source-over';
     vx.globalAlpha = 1;
     vx.drawImage(rooms[mix < 1 ? was : is], 0, 0);
+    mix = mix * mix * (3 - 2 * mix);
     if (mix < 1) {
-      vx.globalAlpha = mix * mix * (3 - 2 * mix);
+      vx.globalAlpha = mix;
       vx.drawImage(rooms[is], 0, 0);
     }
+    /* The glow breathes a little and fades from one colour to the next along with the room. */
     vx.globalCompositeOperation = 'lighter';
-    vx.globalAlpha = 0.85 + Math.sin(t * 0.9) * 0.07;
-    vx.setTransform(1 / ZOOM, 0, 0, 1, x / ZOOM, y);
-    g = vx.createRadialGradient(0, 0, 0, 0, 0, r * 1.25);
-    g.addColorStop(0, 'rgba(' + LIGHT[is].a + ', .62)');
-    g.addColorStop(0.3, 'rgba(' + LIGHT[is].a + ', .26)');
-    g.addColorStop(1, 'rgba(' + LIGHT[is].a + ', 0)');
-    vx.fillStyle = g;
-    vx.fillRect(-r * 1.25, -r * 1.25, r * 2.5, r * 2.5);
-    if (glow) {
-      vx.rotate(Math.sin(t * 0.13) * 0.09);
-      vx.drawImage(glow, -r * 1.25, -r * 1.25, r * 2.5, r * 2.5);
-    }
+    vx.setTransform(1 / ZOOM, 0, 0, 1, (edge + lamp.x) / ZOOM, lamp.y);
+    if (mix < 1) { shed(LIGHT[was].a, (1 - mix) * (0.88 + Math.sin(t * 0.8) * 0.12)); }
+    shed(LIGHT[is].a, mix * (0.88 + Math.sin(t * 0.8) * 0.12));
     /* A rib in the middle of the glass at i + .5 ribs shows ZOOM ribs of the view, which are exactly one rib wide here. */
     for (i = 0; i < ribs; i++) {
       ctx.drawImage(view, Math.max(0, Math.round((edge + (i + 0.5) * rib) / ZOOM - rib / 2)), 0, rib, H, i * rib, 0, rib, H);
@@ -152,7 +137,7 @@
     }
   }
 
-  star.onload = function () { soften(); draw(window.performance.now()); };
+  star.onload = function () { stir(100, true); };
   star.src = 'star.svg';
 
   /* ---- three pictures ---- */
@@ -226,12 +211,12 @@
 
   /* ---- one film, many screens ---- */
 
-  var scene = id('scene'), devices = scene.querySelectorAll('.dev'), hint = id('hint'), film = id('film'), bar = id('time'), lamp = id('shine'), current = 0, clock = 28, LENGTH = 90;
+  var scene = id('scene'), devices = scene.querySelectorAll('.dev'), hint = id('hint'), film = id('film'), bar = id('time'), beam = id('shine'), current = 0, clock = 28, LENGTH = 90;
 
   function shine() {
     var d = devices[current], move = 'translate(' + (d.offsetLeft + d.offsetWidth / 2) + 'px, ' + (d.offsetTop + d.offsetHeight / 2 - scene.clientHeight + 210) + 'px)';
-    lamp.style.webkitTransform = move;
-    lamp.style.transform = move;
+    beam.style.webkitTransform = move;
+    beam.style.transform = move;
   }
 
   function goOn(n) {
@@ -398,6 +383,7 @@
         c.restore();
       });
     }
+    add('.lamp img', {});
     add('.screen', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0, ['#15151a', '#0c0c10']], []); } });
     add('#shots img', { radius: 16, fades: true });
     add('.mill', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0.6, ['#1b2f86', '#4a68c8', '#86a6ee']], [[1, 0, 0.78, 0.9, '127, 214, 221', 1], [0, 1, 0.8, 0.8, '13, 26, 85', 1]]); } });
@@ -420,7 +406,7 @@
     return parts;
   }
 
-  /* The start of the page as the glass sees it: the star and its light, darker towards the text, as in page.css. */
+  /* The start of the page as the glass sees it: the light, darker towards the text, as in page.css. */
   var sky = {
     height: function () { return glass.clientHeight; },
     paint: function (c, w, h, top, high) {
