@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rustflix: movie night on every screen you own</title>
+<meta name="description" content="Rustflix turns your PC into a streaming server for your home. The old iPad, the new phone and the TV just open a web page. Free and open source.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080a">
+<link rel="canonical" href="https://t4fs.github.io/rustflix/">
+<link rel="icon" type="image/png" href="media/icon.png">
+<link rel="apple-touch-icon" href="media/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rustflix: movie night on every screen you own">
+<meta property="og:description" content="Your PC streams, every other device just opens a web page. Even the old iPad gets to play.">
+<meta property="og:url" content="https://t4fs.github.io/rustflix/">
+<meta property="og:image" content="https://t4fs.github.io/rustflix/media/home.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="star.svg" width="34" height="34" alt=""><b>Rustflix</b></a>
+    <nav class="links" aria-label="On this page">
+      <a href="#pc">How it works</a><a href="#devices">Devices</a><a href="#questions">Questions</a><a href="https://github.com/T4fs/rustflix">GitHub</a>
+    </nav>
+    <a class="btn main small" href="#start">Get Rustflix</a>
+  </div>
+</header>
+
+<!-- The star behind ribbed glass, lit by the picture below. page.js draws it. -->
+<div class="glass" id="glass" aria-hidden="true"><canvas id="light"></canvas><i class="ribs"></i><i class="grain"></i></div>
+
+<main id="main">
+  <section class="hero wrap">
+    <h1>Movie night on every screen you own</h1>
+    <p class="lead">Rustflix runs on your PC. The old iPad, the new phone and the TV just open a web page and press play.</p>
+    <div class="btns"><a class="btn main" href="#start">Get Rustflix</a><a class="btn" href="https://github.com/T4fs/rustflix">See the code</a></div>
+  </section>
+
+  <section class="show wrap" id="show" aria-label="Pictures of Rustflix">
+    <div class="tell" id="tell">
+      <div class="slide on">
+        <h2>Everything on one page</h2>
+        <p>Your own videos and the sources you connect stand side by side. What you haven't finished is waiting in Continue Watching.</p>
+        <p>Each title lights the room with the colours of its cover.</p>
+      </div>
+      <div class="slide">
+        <h2>A player that keeps going</h2>
+        <p>It remembers where you stopped, on every device.</p>
+        <p>When an episode ends, the next one starts by itself, with the subtitles you chose.</p>
+      </div>
+      <div class="slide">
+        <h2>Your sources, your choice</h2>
+        <p>Add a folder, a website, a playlist or an add-on. For a website, Rustflix looks at the page and drafts the connection for you.</p>
+        <p>Switch each one on or off, test it, share its blueprint.</p>
+      </div>
+      <div class="steps" id="steps" hidden>
+        <button type="button" aria-label="Picture 1: everything on one page"><i><b></b></i></button><button type="button" aria-label="Picture 2: the player"><i><b></b></i></button><button type="button" aria-label="Picture 3: your sources"><i><b></b></i></button><button type="button" class="pause" id="pause" aria-label="Pause the pictures"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
+      </div>
+    </div>
+    <div class="screen">
+      <div class="shots" id="shots">
+        <img class="on" src="media/home.jpg" srcset="media/home-900.jpg 900w, media/home.jpg 1687w" sizes="(max-width: 860px) 94vw, 62vw" alt="The home page of Rustflix with a featured series, a Continue Watching row and a glass bar at the bottom">
+        <img data-src="media/player.jpg" data-srcset="media/player-900.jpg 900w, media/player.jpg 1527w" sizes="(max-width: 860px) 94vw, 62vw" alt="The player of Rustflix with the list of episodes beside it">
+        <img data-src="media/connections.jpg" data-srcset="media/connections-900.jpg 900w, media/connections.jpg 1260w" sizes="(max-width: 860px) 94vw, 62vw" alt="The settings of Rustflix with the list of connected sources">
+      </div>
+    </div>
+  </section>
+
+  <section class="pair wrap" id="pc">
+    <div class="picture mill">
+      <i class="grain"></i>
+      <ul class="files">
+        <li><b>Film.mkv</b><span>HEVC, 10-bit, 4K</span></li>
+        <li><b>Episode 7.mkv</b><span>AV1, Opus sound</span></li>
+        <li><b>Holiday 2004.avi</b><span>DivX</span></li>
+      </ul>
+      <svg class="beam" viewBox="0 0 700 420" preserveAspectRatio="none" aria-hidden="true"><path d="M250 92C330 92 330 210 400 210M280 210H400M250 328C330 328 330 210 400 210M400 210H520"/></svg>
+      <div class="pc"><img src="star.svg" width="58" height="58" alt=""><span>Your PC</span></div>
+      <div class="out"><b>Plays everywhere</b><span>H.264 up to 1080p</span><span>AAC stereo sound</span></div>
+    </div>
+    <div class="text">
+      <h2>The PC does the hard work</h2>
+      <p>An old tablet still has a fine screen. It only stumbles over new video formats.</p>
+      <p>Rustflix sends a video as it is when that works. When it doesn't, your PC converts it while you watch, and you can jump to any point right away.</p>
+      <a class="btn" href="https://github.com/T4fs/rustflix#-under-the-hood">Look under the hood</a>
+    </div>
+  </section>
+
+  <section class="room" id="devices">
+    <div class="wrap">
+      <h2>Start on one screen, go on with another</h2>
+      <p>Your PC remembers where you are. Stop on the TV, pick up the tablet, and the film goes on. <br>Try it: tap another screen.</p>
+      <div class="scene" id="scene">
+        <i class="wall"><i class="shine" id="shine"></i></i>
+        <i class="table"></i>
+        <button type="button" class="dev tv on" aria-pressed="true"><span class="case"><span class="glassy"><span class="film" id="film">
+        <svg class="sky" viewBox="0 0 320 180" preserveAspectRatio="none"><defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141c52"/><stop offset=".42" stop-color="#5b3f86"/><stop offset=".68" stop-color="#d9687a"/><stop offset=".86" stop-color="#ffb27a"/></linearGradient><radialGradient id="halo"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".55"/><stop offset=".3" stop-color="#ffc79a" stop-opacity=".24"/><stop offset="1" stop-color="#ffc79a" stop-opacity="0"/></radialGradient></defs><path fill="url(#dusk)" d="M0 0h320v180H0z"/><g fill="#fff"><circle cx="22" cy="18" r=".8" opacity=".9"/><circle cx="58" cy="40" r=".5" opacity=".6"/><circle cx="92" cy="14" r=".6" opacity=".8"/><circle cx="131" cy="30" r=".5" opacity=".5"/><circle cx="168" cy="11" r=".8" opacity=".9"/><circle cx="214" cy="26" r=".5" opacity=".7"/><circle cx="281" cy="15" r=".7" opacity=".8"/><circle cx="304" cy="44" r=".5" opacity=".5"/></g><circle cx="238" cy="58" r="60" fill="url(#halo)"/><circle cx="238" cy="58" r="15" fill="#fff1dc"/></svg>
+        <svg class="far" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-far"><path fill="#6d4a8c" d="M0 98L8 95L16 101L24 110L32 109L40 102L48 98L56 101L64 105L72 107L80 114L88 127L96 135L104 131L112 120L120 115L128 117L136 117L144 114L152 113L160 116L168 112L176 100L184 89L192 89L200 98L208 106L216 109L224 114L232 119L240 120L248 114L256 111L264 119L272 130L280 133L288 127L296 120L304 116L312 108L320 98L320 180L0 180z"/></g><use xlink:href="#f-far" x="320"/></svg>
+        <svg class="mid" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-mid"><path fill="#432f6d" d="M0 115L8 117L16 125L24 129L32 132L40 141L48 146L56 139L64 133L72 129L80 121L88 111L96 111L104 118L112 121L120 126L128 138L136 144L144 140L152 137L160 136L168 128L176 119L184 119L192 122L200 120L208 121L216 128L224 131L232 128L240 129L248 134L256 133L264 130L272 133L280 135L288 129L296 124L304 125L312 121L320 115L320 180L0 180z"/></g><use xlink:href="#f-mid" x="320"/></svg>
+        <svg class="bridge" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-bridge"><path fill="#241b46" fill-rule="evenodd" d="M0 126h320v54H0zM5 180v-20a27 26 0 0 1 54 0v20zM69 180v-20a27 26 0 0 1 54 0v20zM133 180v-20a27 26 0 0 1 54 0v20zM197 180v-20a27 26 0 0 1 54 0v20zM261 180v-20a27 26 0 0 1 54 0v20z"/><path fill="#3a2d63" d="M0 124h320v3H0z"/></g><use xlink:href="#f-bridge" x="320"/></svg>
+        <svg class="train" viewBox="0 0 320 180" preserveAspectRatio="none"><defs><linearGradient id="lamp"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".6"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></linearGradient></defs><path fill="#e8505f" d="M18 124v-15q0-3 3-3h50q3 0 3 3v15z"/><path fill="#fff" opacity=".9" d="M18 119h56v1.4H18z"/><rect x="23" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="33" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="43" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="53" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="63" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><path fill="#e8505f" d="M76 124v-15q0-3 3-3h50q3 0 3 3v15z"/><path fill="#fff" opacity=".9" d="M76 119h56v1.4H76z"/><rect x="81" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="91" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="101" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="111" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="121" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><path fill="#e8505f" d="M134 124v-15q0-3 3-3h50q3 0 3 3v15z"/><path fill="#fff" opacity=".9" d="M134 119h56v1.4H134z"/><rect x="139" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="149" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="159" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="169" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="179" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><path fill="#e8505f" d="M192 124v-15q0-3 3-3h36q13 1 19 14v4z"/><path fill="#fff" opacity=".9" d="M192 119h57v1.4H192z"/><rect x="197" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="207" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="217" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><rect x="227" y="110" width="7" height="6" rx="1" fill="#ffe2a0"/><path fill="url(#lamp)" d="M249 118l68-11v26z"/></svg>
+        <svg class="near" viewBox="0 0 640 180" preserveAspectRatio="none"><g id="f-near"><path fill="none" stroke="#0d0a1f" stroke-width=".9" d="M15 90q40 15 80 0M27 90q40 15 80 0M95 90q40 15 80 0M107 90q40 15 80 0M175 90q40 15 80 0M187 90q40 15 80 0M255 90q40 15 80 0M267 90q40 15 80 0"/><path fill="#0d0a1f" d="M20 180V84h2.4v96zM13 90h15v1.8h-15zM100 180V84h2.4v96zM93 90h15v1.8h-15zM180 180V84h2.4v96zM173 90h15v1.8h-15zM260 180V84h2.4v96zM253 90h15v1.8h-15zM0 180v-6q8-7 17-2 6-9 18-4 9-5 16 3 14-8 27 0 11-6 20 1 9-8 21-2 10-6 19 2 12-9 26-1 9-5 17 1 11-8 24-1 10-6 20 1 9-7 22-1 11-6 21 2 9-7 20 0 8-5 32 1v6z"/></g><use xlink:href="#f-near" x="320"/></svg>
+          <span class="time"><i id="time"></i></span>
+        </span></span></span><i class="foot"></i><span class="name">TV</span></button>
+        <button type="button" class="dev laptop" aria-pressed="false"><span class="case"><span class="glassy"></span></span><i class="foot"></i><span class="name">Laptop</span></button>
+        <button type="button" class="dev ipad" aria-pressed="false"><span class="case"><span class="glassy"></span><i class="home"></i></span><i class="foot"></i><span class="name">iPad 4, 2012</span></button>
+        <button type="button" class="dev phone" aria-pressed="false"><span class="case"><span class="glassy"></span></span><i class="foot"></i><span class="name">Phone</span></button>
+      </div>
+      <p class="all">It should run in any browser from about 2016 on: iPhone and iPad, Android, Windows, Mac, Linux, Samsung and LG TVs, Fire TV, Xbox, Meta Quest. Not every one has been tried yet. <a href="https://github.com/T4fs/rustflix#-old-and-new-devices">See every device by name</a></p>
+    </div>
+  </section>
+
+  <section class="wrap" id="start">
+    <div class="ready" id="ready">
+      <i class="grain"></i>
+      <img class="star" src="star.svg" width="132" height="132" alt="">
+      <h2>Ready for movie night?</h2>
+      <p>Four steps on a Windows PC. The other devices only need a browser.</p>
+      <ol>
+        <li><b>Install Rust</b><span>From <a href="https://rustup.rs">rustup.rs</a>. If it offers the Visual Studio build tools, say yes.</span></li>
+        <li><b>Install FFmpeg</b><span>It converts the videos. In a terminal:</span><button type="button" class="copy" id="copy" data-text="winget install Gyan.FFmpeg"><code>winget install Gyan.FFmpeg</code><em>Copy</em></button></li>
+        <li><b>Download Rustflix</b><span>Get the <a href="https://github.com/T4fs/rustflix/archive/refs/heads/main.zip">ZIP file</a> and unzip it where you like.</span></li>
+        <li><b>Start it</b><span>Double-click <code>start-rustflix.bat</code>. The first start takes 10 to 15 minutes, later ones seconds. Then it shows the address for your other devices.</span></li>
+      </ol>
+      <div class="btns"><a class="btn main" href="https://github.com/T4fs/rustflix/archive/refs/heads/main.zip">Download Rustflix</a><a class="btn" href="https://github.com/T4fs/rustflix#-quick-start">Full guide, also for Linux</a></div>
+    </div>
+  </section>
+
+  <section class="ask wrap" id="questions">
+    <h2>Good to know</h2>
+    <details><summary>Does Rustflix come with films?</summary><p>No. It plays your own files and the sources you connect. You are responsible for those, so only connect what you are allowed to watch.</p></details>
+    <details><summary>Does it cost anything?</summary><p>No. Rustflix is free and open source, under the MIT License.</p></details>
+    <details><summary>Do I need an account, or an app on each device?</summary><p>Neither. The other devices open a web page. On an iPad or iPhone you can add it to the Home Screen, and it looks like an app.</p></details>
+    <details><summary>Who can see what I watch?</summary><p>Your list and your progress stay on your PC. Rustflix has no password: it answers only devices in your home network, and everyone there can use it.</p></details>
+    <details><summary>Does it work without the Internet?</summary><p>For the videos on your PC, yes. The devices only need to be in the same network. Sources on the web need the Internet, of course.</p></details>
+    <details><summary>Which browsers play everything?</summary><p>Current versions of Firefox, Zen, Chrome, Edge and Safari. The iPad 4 with iOS 10 plays along too, because it is the device Rustflix was first tuned for.</p></details>
+    <details><summary>Does it play protected streams?</summary><p>No. Streams with copy protection (DRM) do not work, and Rustflix does not try to get around it.</p></details>
+    <details><summary>My device is not on the list. What now?</summary><p>Try it, and <a href="https://github.com/T4fs/rustflix/issues/new">tell me how it went</a>. More old and new devices are planned.</p></details>
+  </section>
+</main>
+
+<footer>
+  <i class="ribs"></i>
+  <div class="wrap">
+    <div class="cols">
+      <div><b>Rustflix</b><a href="#start">Get it</a><a href="#devices">Devices</a><a href="#questions">Questions</a></div>
+      <div><b>GitHub</b><a href="https://github.com/T4fs/rustflix">Source code</a><a href="https://github.com/T4fs/rustflix/issues">Report a problem</a><a href="https://github.com/T4fs/rustflix/blob/main/LICENSE">MIT License</a></div>
+      <div><b>Built with the help of</b><a href="https://github.com/mensonones/rustyfin">rustyfin</a><a href="https://github.com/iori-rs/shizu">shizu</a><a href="https://github.com/al1h3n/liquid-rust">liquid-rust</a><a href="https://github.com/video-dev/hls.js">hls.js</a></div>
+    </div>
+    <p class="fine"><img src="star.svg" width="22" height="22" alt=""> made by <a href="https://github.com/T4fs">T4fs</a></p>
+    <p class="fine">Real screenshots. Covers and film stills belong to their owners and are not part of Rustflix.</p>
+  </div>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
