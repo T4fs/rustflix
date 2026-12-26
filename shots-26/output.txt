@@ -1,0 +1,60 @@
+== tools (11:54:47)
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
+phone.avd
+phone.ini
+crw-rw-rw- 1 root kvm 10, 232 Dec 26 11:54 /dev/kvm
+/dev/root       145G   64G   82G  44% /
+== start (11:55:32)
+== test (11:56:09)
+x265 [info]: HEVC encoder version 4.1+1-1d117be
+x265 [info]: build info [Linux][GCC 15.2.0][64 bit] 10bit
+x265 [info]: using cpu capabilities: MMX2 SSE2Fast LZCNT SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2
+x265 [info]: Main 10 profile, Level-4 (Main tier)
+x265 [info]: Thread pool created using 4 threads
+x265 [info]: Slices                              : 1
+x265 [info]: frame threads / pool features       : 2 / wpp(34 rows)
+x265 [info]: Coding QT: max CU size, min CU size : 32 / 16
+x265 [info]: Residual QT: max TU size, max depth : 32 / 1 inter / 1 intra
+x265 [info]: ME / range / subpel / merge         : dia / 57 / 0 / 2
+x265 [info]: Lookahead / bframes / badapt        : 5 / 3 / 0
+x265 [info]: b-pyramid / weightp / weightb       : 1 / 0 / 0
+x265 [info]: References / ref-limit  cu / depth  : 1 / off / off
+x265 [info]: AQ: mode / str / qg-size / cu-tree  : 1 / 0.0 / 32 / 1
+x265 [info]: Rate Control / qCompress            : CRF-28.0 / 0.60
+x265 [info]: tools: rd=2 psy-rd=2.00 early-skip rskip mode=1 tmvp fast-intra
+x265 [info]: tools: strong-intra-smoothing lslices=6 deblock
+x265 [info]: frame I:      4, Avg QP:30.68  kb/s: 8907.74 
+x265 [info]: frame P:    239, Avg QP:32.34  kb/s: 5692.76 
+x265 [info]: frame B:    717, Avg QP:35.34  kb/s: 2354.44 
+
+encoded 960 frames in 38.63s (24.85 fps), 3212.85 kb/s, Avg QP:34.57
+Android 8.0.0 | WebView com.android.chrome, 69.0.3497.100
+ok     the server on the phone answers  1.3 s after the tap
+ok     it knows that it runs on a phone  ["phone","ready"]
+ok     it has an address for other devices  http://192.168.232.2:8080
+ok     the app shows the welcome page  Welcome to Rustflix
+ok     folders to start from  ["Movies","Download","DCIM","All folders"]
+ok     the folders with videos are listed  ["Rustflix Films","Rustflix Shows"]
+ok     videos found in Rustflix Films  {"id":1,"name":"Rustflix Films","folder_path":"/storage/emulated/0/Movies/Rustflix Films","media_type":"movie","last_scanned_at":1798286244,"item_count":2}
+ok     videos found in Rustflix Shows  {"id":2,"name":"Rustflix Shows","folder_path":"/storage/emulated/0/Movies/Rustflix Shows","media_type":"tv","last_scanned_at":1798286244,"item_count":2}
+ok     the phone encodes H.264  n8.1.4, h264_mediacodec, 0.9x at 1080p
+ok     a frame of the video serves as its cover
+ok     an ordinary video plays as it is  null
+ok       in pieces, as Safari wants it
+ok     HEVC with 10 bits and surround sound is converted  MKV files do not play on every device
+ok       its subtitles are read
+FAILED   pieces of H.264 and AAC arrive  [{"n":0,"after":"40.0","codecs":"","error":"{\"error\":\"upstream\",\"message\":\"The phone could not convert this part in time\"}"},{"n":1,"after":"80.1","codecs":"","error":"{\"error\":\"upstream\",\"message\":\"The phone could not convert this part in time\"}"},{"n":2,"after":"120.1","codecs":"","error":"{\"error\":\"upstream\",\"message\":\"The phone could not convert this part in time\"}"},{"n":8,"after":"160.2","codecs":"","error":"{\"error\":\"upstream\",\"message\":\"The phone could not convert this part in time\"}"}]
+FAILED   at the right places
+ok     https works  {"kind":"site","name":"t4fs.github.io","base_url":"https://t4fs.github.io","blueprint":{"version":1,"base_url":"https://t4fs.github.io","display_name":"t4fs.git
+FAILED the app plays a video  [0,0,null,null]
+FAILED the app plays a converted video  [0,0,"The video stopped with an error.\n\nTry again","This stream does not play directly. Switching to Safe Transcode."]
+ok     a video fills the screen
+ok     Back leaves full screen first
+ok     the server goes on behind other apps
+ok     the video of the app itself pauses
+ok     a notification shows the address  Other screens open 192.168.232.2:8080
+ok     coming back shows the same page
+ok     no script errors  []
+
+4 problem(s):   pieces of H.264 and AAC arrive;   at the right places; the app plays a video; the app plays a converted video
+== end: 1 (12:02:07)

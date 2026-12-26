@@ -1,0 +1,19 @@
+--------- beginning of main
+--------- beginning of system
+12-26 11:57:13.737 I/Rustflix( 4741): Rustflix is ready at http://localhost:8080
+12-26 11:57:16.101 I/Rustflix( 4741): ----------------------------------------------------------
+12-26 11:57:16.101 I/Rustflix( 4741): RUSTFLIX 1.1 (beta)
+12-26 11:57:16.101 I/Rustflix( 4741): ----------------------------------------------------------
+12-26 11:57:16.101 I/Rustflix( 4741): This PC        http://localhost:8080
+12-26 11:57:16.101 I/Rustflix( 4741): Other devices  http://192.168.232.2:8080
+12-26 11:57:16.101 I/Rustflix( 4741): mDNS           http://rustflix.local:8080
+12-26 11:57:16.101 I/Rustflix( 4741): FFmpeg         n8.1.4 (h264_mediacodec, 0.9x real time)
+12-26 11:57:16.101 I/Rustflix( 4741): Sniffer        not included in this build
+12-26 11:57:16.101 I/Rustflix( 4741): ----------------------------------------------------------
+12-26 11:57:16.101 I/Rustflix( 4741): Press Ctrl+C to stop.
+12-26 11:57:24.823 I/Rustflix( 4741): [2m2026-12-26T11:57:24.823110Z[0m [32m INFO[0m Rustflix Films: 2 videos
+12-26 11:57:24.828 I/Rustflix( 4741): [2m2026-12-26T11:57:24.828076Z[0m [32m INFO[0m Rustflix Shows: 2 videos
+12-26 11:57:30.574 I/Rustflix( 4741): [2m2026-12-26T11:57:30.573803Z[0m [32m INFO[0m Transcoding Progressive stream 5Ng3IR from segment 0 with h264_mediacodec
+12-26 11:59:30.713 I/Rustflix( 4741): [2m2026-12-26T11:59:30.712276Z[0m [32m INFO[0m Transcoding Progressive stream 5Ng3IR from segment 8 with h264_mediacodec
+12-26 12:00:15.038 I/Rustflix( 4741): [2m2026-12-26T12:00:15.037726Z[0m [32m INFO[0m Transcoding Progressive stream BA8Eh4 from segment 0 with h264_mediacodec
+12-26 12:00:46.036 I/Rustflix( 4741): [2m2026-12-26T12:00:46.035868Z[0m [32m INFO[0m Transcoding Progressive stream PxQqLb from segment 0 with h264_mediacodec

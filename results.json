@@ -1,0 +1,18 @@
+{
+  "windows": {
+    "result": "success",
+    "outputs": {}
+  },
+  "checks": {
+    "result": "success",
+    "outputs": {}
+  },
+  "android": {
+    "result": "success",
+    "outputs": {}
+  },
+  "phone": {
+    "result": "failure",
+    "outputs": {}
+  }
+}
