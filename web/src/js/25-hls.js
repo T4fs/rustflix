@@ -63,10 +63,11 @@ RF.hls = (function () {
   function play(video, url, at, begin, failed) {
     var player = null, over = false, stopped = false, watch = null, known = false, sound = false;
 
-    function giveUp() {
+    /* `silent`: the server sent nothing usable, so there is nothing to convert either. */
+    function giveUp(silent) {
       if (over) { return; }
       over = true;
-      setTimeout(function () { if (!stopped) { failed(); } }, 0);
+      setTimeout(function () { if (!stopped) { failed(silent === true); } }, 0);
     }
 
     load(function () {
@@ -109,7 +110,7 @@ RF.hls = (function () {
         if (over) { return; }
         if (data.frag) { coming[data.frag.type] = false; }
         if (data.fatal) {
-          if (!skipRest(player, video, data)) { giveUp(); return; }
+          if (!skipRest(player, video, data)) { giveUp(data.type === Hls.ErrorTypes.NETWORK_ERROR); return; }
           player.startLoad(video.currentTime);
         }
         finish();

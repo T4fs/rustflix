@@ -14,7 +14,7 @@ pub mod tmdb;
 use crate::{
     db::ConnectionRow,
     error::{AppError, Result},
-    net::{check_url, read_limited},
+    net::{check_url, read_rest},
     proxy::image::{BACKDROP_WIDTH, POSTER_WIDTH},
     state::{Access, App},
 };
@@ -255,8 +255,14 @@ pub struct Page {
     pub body: String,
 }
 
+/// What an address turned out to be.
+pub enum Found {
+    Video(StreamKind),
+    Page(Page),
+}
+
 impl Fetcher {
-    pub async fn get(&self, url: &Url, referer: Option<&Url>) -> Result<Page> {
+    async fn send(&self, url: &Url, referer: Option<&Url>) -> Result<reqwest::Response> {
         check_url(url, self.access.allow_private)?;
         let client = self.app.http.client(&self.source, self.access.allow_private)?;
         let mut req = client
@@ -282,10 +288,14 @@ impl Fetcher {
                 format!("The site answered with an error ({}) for {}", status.as_u16(), url.path())
             }));
         }
+        Ok(resp)
+    }
+
+    async fn read(start: Vec<u8>, resp: reqwest::Response) -> Result<Page> {
         let url = resp.url().clone();
         let content_type =
             resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
-        let bytes = read_limited(resp, MAX_PAGE).await?;
+        let bytes = read_rest(start, resp, MAX_PAGE).await?;
         let charset = content_type.split("charset=").nth(1).map(|c| c.trim_matches(['"', ' ', ';']));
         let body = match charset.and_then(|c| encoding_rs::Encoding::for_label(c.as_bytes())) {
             Some(enc) => enc.decode(&bytes).0.into_owned(),
@@ -294,27 +304,38 @@ impl Fetcher {
         Ok(Page { url, content_type, body })
     }
 
-    /// Finds out from headers and the first bytes whether an address without a telling name is a video.
-    /// `None` means an ordinary page.
+    pub async fn get(&self, url: &Url, referer: Option<&Url>) -> Result<Page> {
+        Self::read(Vec::new(), self.send(url, referer).await?).await
+    }
+
+    /// Tells from headers and the first bytes whether an answer is a video. `None` means an ordinary page.
+    async fn kind_of(resp: &mut reqwest::Response) -> Result<(Option<StreamKind>, Vec<u8>)> {
+        if let Some(kind) = kind_from_url(resp.url().as_str()) {
+            return Ok((Some(kind), Vec::new()));
+        }
+        let mime = resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_lowercase();
+        let start = resp.chunk().await?.unwrap_or_default().to_vec();
+        Ok((identify_bytes(&mime, &start), start))
+    }
+
+    /// Finds out whether an address without a telling name is a video. `None` means an ordinary page.
     pub async fn identify(&self, url: &Url, referer: Option<&Url>) -> Result<Option<StreamKind>> {
         if let Some(kind) = kind_from_url(url.as_str()) {
             return Ok(Some(kind));
         }
-        check_url(url, self.access.allow_private)?;
-        let mut req = self.app.http.client(&self.source, self.access.allow_private)?.get(url.clone());
-        for (k, v) in self.access.headers_for(url) {
-            req = req.header(k, v);
+        Ok(Self::kind_of(&mut self.send(url, referer).await?).await?.0)
+    }
+
+    /// Opens an address that may be a page or the video itself, with a single request.
+    pub async fn open(&self, url: &Url, referer: Option<&Url>) -> Result<Found> {
+        if let Some(kind) = kind_from_url(url.as_str()) {
+            return Ok(Found::Video(kind));
         }
-        if let Some(r) = referer {
-            req = req.header(header::REFERER, r.as_str());
-        }
-        let mut resp = req.timeout(Duration::from_secs(15)).send().await?.error_for_status()?;
-        if let Some(kind) = kind_from_url(resp.url().as_str()) {
-            return Ok(Some(kind));
-        }
-        let mime = resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_lowercase();
-        let start = resp.chunk().await?.unwrap_or_default();
-        Ok(identify_bytes(&mime, &start))
+        let mut resp = self.send(url, referer).await?;
+        Ok(match Self::kind_of(&mut resp).await? {
+            (Some(kind), _) => Found::Video(kind),
+            (None, start) => Found::Page(Self::read(start, resp).await?),
+        })
     }
 
     pub async fn json(&self, url: &Url) -> Result<serde_json::Value> {

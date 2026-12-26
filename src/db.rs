@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS watch_progress (
     completed INTEGER NOT NULL DEFAULT 0,
     hidden INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL,
+    next_json TEXT,
     UNIQUE (source_id, item_id, episode_id)
 );
 CREATE INDEX IF NOT EXISTS watch_progress_recent ON watch_progress(updated_at DESC);
@@ -173,6 +174,15 @@ impl LocalItem {
     }
 }
 
+/// The episode after the one a progress entry belongs to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NextEpisode {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub poster_url: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Progress {
     pub source_id: String,
@@ -193,6 +203,9 @@ pub struct Progress {
     pub completed: bool,
     #[serde(default)]
     pub updated_at: i64,
+    /// What Continue Watching offers once this one is finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<NextEpisode>,
 }
 
 impl Progress {
@@ -209,6 +222,25 @@ impl Progress {
             duration_secs: r.get("duration_secs")?,
             completed: r.get("completed")?,
             updated_at: r.get("updated_at")?,
+            next: r.get::<_, Option<String>>("next_json")?.and_then(|j| serde_json::from_str(&j).ok()),
+        })
+    }
+
+    /// The entry Continue Watching shows: this episode, or the next one when this one is finished.
+    fn to_continue(mut self) -> Option<Self> {
+        let next = self.next.take();
+        if !self.completed {
+            return Some(self);
+        }
+        let next = next?;
+        Some(Self {
+            episode_id: next.id,
+            episode_label: Some(next.label),
+            poster_url: next.poster_url.or(self.poster_url),
+            position_secs: 0.0,
+            duration_secs: 0.0,
+            completed: false,
+            ..self
         })
     }
 }
@@ -249,6 +281,10 @@ impl Db {
         conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))?;
         conn.execute_batch("PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
         conn.execute_batch(SCHEMA)?;
+        // Databases made by an older version lack this column.
+        if conn.prepare("SELECT next_json FROM watch_progress LIMIT 1").is_err() {
+            conn.execute_batch("ALTER TABLE watch_progress ADD COLUMN next_json TEXT")?;
+        }
         Ok(Self { conn: Mutex::new(conn) })
     }
 
@@ -454,11 +490,12 @@ impl Db {
     // ---- watch progress -------------------------------------------------------------------
 
     pub fn save_progress(&self, p: &Progress) -> Result<()> {
+        let next = p.next.as_ref().map(serde_json::to_string).transpose()?;
         self.lock().execute(
             "INSERT INTO watch_progress
              (source_id, item_id, episode_id, episode_label, title, poster_url, media_type,
-              position_secs, duration_secs, completed, hidden, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11)
+              position_secs, duration_secs, completed, hidden, updated_at, next_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?12)
              ON CONFLICT(source_id, item_id, episode_id) DO UPDATE SET
                episode_label = COALESCE(excluded.episode_label, episode_label),
                title = excluded.title,
@@ -468,21 +505,42 @@ impl Db {
                duration_secs = CASE WHEN excluded.duration_secs > 0 THEN excluded.duration_secs ELSE duration_secs END,
                completed = excluded.completed,
                hidden = 0,
-               updated_at = excluded.updated_at",
+               updated_at = excluded.updated_at,
+               next_json = excluded.next_json",
             params![
                 p.source_id, p.item_id, p.episode_id, p.episode_label, p.title, p.poster_url, p.media_type,
-                p.position_secs, p.duration_secs, p.completed, now()
+                p.position_secs, p.duration_secs, p.completed, now(), next
             ],
         )?;
         Ok(())
     }
 
-    /// The latest episode of each title, unless it was finished or removed from the shelf.
-    pub fn continue_watching(&self, limit: u32) -> Result<Vec<Progress>> {
+    /// The latest episode of each title, or the one after it when that was finished. Titles removed from the shelf and
+    /// titles without another episode are left out.
+    pub fn continue_watching(&self, limit: usize) -> Result<Vec<Progress>> {
+        Ok(self.latest(500)?.into_iter().filter_map(Progress::to_continue).take(limit).collect())
+    }
+
+    /// Finished episodes of which nobody has noted yet what comes next.
+    pub fn next_unknown(&self, limit: usize) -> Result<Vec<Progress>> {
+        let open = |p: &Progress| p.completed && p.next.is_none() && !p.episode_id.is_empty();
+        Ok(self.latest(500)?.into_iter().filter(open).take(limit).collect())
+    }
+
+    pub fn set_next(&self, p: &Progress, next: &NextEpisode) -> Result<()> {
+        self.lock().execute(
+            "UPDATE watch_progress SET next_json = ?4 WHERE source_id = ?1 AND item_id = ?2 AND episode_id = ?3",
+            params![p.source_id, p.item_id, p.episode_id, serde_json::to_string(next)?],
+        )?;
+        Ok(())
+    }
+
+    /// What was watched last of each title, newest first.
+    fn latest(&self, limit: u32) -> Result<Vec<Progress>> {
         let db = self.lock();
         let mut st = db.prepare(
             "SELECT * FROM watch_progress w
-             WHERE w.hidden = 0 AND w.completed = 0
+             WHERE w.hidden = 0
                AND NOT EXISTS (
                  SELECT 1 FROM watch_progress n
                  WHERE n.source_id = w.source_id AND n.item_id = w.item_id
@@ -575,7 +633,46 @@ mod tests {
             duration_secs: 100.0,
             completed: false,
             updated_at: 0,
+            next: None,
         }
+    }
+
+    #[test]
+    fn a_finished_episode_makes_room_for_the_next_one() {
+        let db = Db::open_in_memory().unwrap();
+        let next = NextEpisode { id: "9".into(), label: "Episode 9".into(), poster_url: None };
+        let mut p = Progress { poster_url: Some("/p".into()), next: Some(next.clone()), ..progress("8", 40.0) };
+        db.save_progress(&p).unwrap();
+        let shown = db.continue_watching(10).unwrap();
+        assert_eq!((shown[0].episode_id.as_str(), shown[0].position_secs, shown[0].next.is_none()), ("8", 40.0, true));
+
+        (p.position_secs, p.completed) = (94.0, true);
+        db.save_progress(&p).unwrap();
+        let shown = db.continue_watching(10).unwrap();
+        assert_eq!((shown.len(), shown[0].episode_id.as_str(), shown[0].episode_label.as_deref()), (1, "9", Some("Episode 9")));
+        assert_eq!((shown[0].position_secs, shown[0].completed, shown[0].poster_url.as_deref()), (0.0, false, Some("/p")));
+
+        // Finished before anyone noted what comes next: looked up later.
+        p.next = None;
+        db.save_progress(&p).unwrap();
+        assert!(db.continue_watching(10).unwrap().is_empty());
+        let open = db.next_unknown(5).unwrap();
+        assert_eq!(open[0].episode_id, "8");
+        db.set_next(&open[0], &next).unwrap();
+        assert!(db.next_unknown(5).unwrap().is_empty());
+        assert_eq!(db.continue_watching(10).unwrap()[0].episode_id, "9");
+        db.hide_progress("conn-1", "show").unwrap();
+        assert!(db.continue_watching(10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn databases_of_older_versions_are_extended() {
+        let old = Sqlite::open_in_memory().unwrap();
+        old.execute_batch(&SCHEMA.replace("    next_json TEXT,\n", "")).unwrap();
+        assert!(old.prepare("SELECT next_json FROM watch_progress").is_err());
+        old.execute("INSERT INTO watch_progress (source_id, item_id, title, media_type, updated_at) VALUES ('a', 'b', 'T', 'tv', 1)", []).unwrap();
+        let db = Db::init(old).unwrap();
+        assert_eq!(db.continue_watching(10).unwrap()[0].title, "T");
     }
 
     #[test]

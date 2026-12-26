@@ -122,7 +122,7 @@ RF.card = function (c, showSource, rank) {
 RF.progressCard = function (p, removed) {
   var card, img, wash = RF.el('i.bg'), bar = RF.el('i'), tile = RF.el('span.art.tile', null, wash);
   var share = p.duration_secs > 0 ? Math.min(100, Math.round(p.position_secs / p.duration_secs * 100)) : 0;
-  var left = p.duration_secs > 0 ? Math.max(1, Math.round((p.duration_secs - p.position_secs) / 60)) + ' min left' : '';
+  var left = p.duration_secs > 0 ? Math.max(1, Math.round((p.duration_secs - p.position_secs) / 60)) + ' min left' : 'Up next';
   var remove = RF.el('button.remove', { type: 'button', 'aria-label': 'Remove ' + p.title + ' from Continue Watching' }, RF.el('span', null, '×'));
   if (p.poster_url) {
     img = RF.el('img', { alt: '' });

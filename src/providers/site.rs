@@ -1,7 +1,7 @@
 //! Runs a [`Blueprint`]: list pages, title pages and stream lookup for one website or JSON API.
 
 use super::{
-    AudioKind, CatalogPage, Card, Episode, Fetcher, HomeFeed, Location, MediaDetails, MediaProvider, MediaType, Page,
+    AudioKind, CatalogPage, Card, Episode, Fetcher, Found, HomeFeed, Location, MediaDetails, MediaProvider, MediaType, Page,
     ResolvedStream, Season, Shelf, StreamKind, SubtitleTrack,
     blueprint::{Blueprint, CatalogTemplate, Resolver, fill},
     documents::{DocKind, Document, selector, sveltekit_url},
@@ -10,17 +10,24 @@ use super::{
 };
 use crate::error::{AppError, Result};
 use async_trait::async_trait;
+use futures::future::join_all;
 use regex::Regex;
 use scraper::{ElementRef, Html, Selector};
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{HashMap, HashSet},
     sync::LazyLock,
+    time::Duration,
 };
+use tokio::time::{Instant, timeout_at};
 use tracing::debug;
 use url::Url;
 
 /// Pages visited while looking for a stream: the watch page and the players nested in it.
-const MAX_HOPS: usize = 6;
+const MAX_HOPS: usize = 12;
+/// Embedded players opened at the same time.
+const AT_ONCE: usize = 4;
+/// Players that have not answered by then are left out.
+const CRAWL_LIMIT: Duration = Duration::from_secs(20);
 const MAX_CARDS: usize = 120;
 
 pub struct SiteProvider {
@@ -585,43 +592,53 @@ impl SiteProvider {
         }
     }
 
-    /// Follows the watch page into the players it embeds, breadth first.
+    /// Follows the watch page into the players it embeds, level by level. A few are opened at the same time, so a slow
+    /// one does not hold up the others.
     async fn crawl(&self, start: &Url) -> Result<(Vec<ResolvedStream>, Vec<SubtitleTrack>)> {
         let first = self.fetcher.get(start, None).await?;
+        let limit = Instant::now() + CRAWL_LIMIT;
         let mut seen: HashSet<String> = HashSet::from([start.to_string(), first.url.to_string()]);
-        let mut queue: VecDeque<(String, Url)> = VecDeque::new();
         let (mut streams, mut subtitles) = (Vec::new(), Vec::new());
-        let mut page = Some(first);
-        let mut hops = 1;
-        loop {
-            if let Some(p) = page.take() {
-                let finds = self.finds(&p, hops == 1);
+        let (mut pages, mut watch_page, mut hops) = (vec![first], true, 1);
+        while !pages.is_empty() {
+            let mut next: Vec<(String, Url)> = Vec::new();
+            for page in std::mem::take(&mut pages) {
+                let finds = self.finds(&page, watch_page);
+                watch_page = false;
                 streams.extend(finds.streams);
                 subtitles.extend(finds.subtitles);
-                queue.extend(finds.embeds.into_iter().map(|e| (e, p.url.clone())));
+                for address in finds.embeds {
+                    if hops < MAX_HOPS && seen.insert(address.clone()) {
+                        hops += 1;
+                        next.push((address, page.url.clone()));
+                    }
+                }
             }
-            let Some((next, referer)) = queue.pop_front() else { break };
-            if hops >= MAX_HOPS || !seen.insert(next.clone()) {
-                continue;
-            }
-            hops += 1;
-            let Ok(url) = crate::net::parse_url(&next, self.bp.allow_private_network) else { continue };
-            // An address without an extension may be the video itself.
-            match self.fetcher.identify(&url, Some(&referer)).await {
-                Ok(Some(kind)) => streams.push(ResolvedStream {
-                    label: host_label(&next),
-                    kind,
-                    location: Location::Url(next),
-                    headers: vec![("referer".into(), referer.to_string())],
-                    quality: None,
-                    audio: None,
-                    subtitles: Vec::new(),
-                }),
-                Ok(None) => page = self.fetcher.get(&url, Some(&referer)).await.ok(),
-                Err(e) => debug!("embedded player skipped: {e}"),
+            for few in next.chunks(AT_ONCE) {
+                let visits = few.iter().map(|(address, referer)| timeout_at(limit, self.visit(address, referer)));
+                for ((address, referer), found) in few.iter().zip(join_all(visits).await) {
+                    match found.unwrap_or_else(|_| Err(AppError::Upstream("no answer in time".into()))) {
+                        Ok(Found::Video(kind)) => streams.push(ResolvedStream {
+                            label: host_label(address),
+                            kind,
+                            location: Location::Url(address.clone()),
+                            headers: vec![("referer".into(), referer.to_string())],
+                            quality: None,
+                            audio: None,
+                            subtitles: Vec::new(),
+                        }),
+                        Ok(Found::Page(page)) => pages.push(page),
+                        Err(e) => debug!("embedded player skipped: {e}"),
+                    }
+                }
             }
         }
         Ok((streams, subtitles))
+    }
+
+    async fn visit(&self, address: &str, referer: &Url) -> Result<Found> {
+        let url = crate::net::parse_url(address, self.bp.allow_private_network)?;
+        self.fetcher.open(&url, Some(referer)).await
     }
 
     /// Whether a watch page gives its stream away without a browser. Used by the inspector.

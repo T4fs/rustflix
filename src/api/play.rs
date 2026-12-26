@@ -25,13 +25,15 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::Response,
 };
-use futures::future::join_all;
+use futures::{StreamExt, future::join_all, stream::FuturesUnordered};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     time::{Duration, Instant},
 };
 use tokio::sync::Semaphore;
+use tracing::{info, warn};
 use url::Url;
 
 #[derive(Serialize)]
@@ -60,6 +62,10 @@ pub struct Playable {
     safe_url: Option<String>,
     recommended: &'static str,
     reason: Option<String>,
+    /// The server chosen by hand the last time.
+    favourite: bool,
+    /// Whether it delivered video a moment ago; missing when that was not tried.
+    works: Option<bool>,
     audio_tracks: Vec<AudioTrack>,
     subtitles: Vec<Subtitle>,
 }
@@ -149,6 +155,8 @@ async fn playable(app: &App, source: &str, s: ResolvedStream) -> Option<Playable
         safe_url: has_ffmpeg.then(|| format!("/api/transcode/{token}/index.m3u8")),
         recommended: if reason.is_some() && has_ffmpeg { "safe" } else { "direct" },
         reason,
+        favourite: false,
+        works: None,
         audio_tracks: tracks,
         subtitles: s.subtitles.iter().take(40).filter_map(|t| subtitle(app, source, access.allow_private, &headers, t)).collect(),
         label: s.label,
@@ -158,6 +166,7 @@ async fn playable(app: &App, source: &str, s: ResolvedStream) -> Option<Playable
 }
 
 pub async fn streams(State(app): State<App>, Query(q): Query<StreamQuery>) -> Result<Json<Vec<Playable>>> {
+    let start = Instant::now();
     let source = find_source(&app, &q.source)?;
     let episode = q.episode.as_deref().filter(|e| !e.is_empty());
     let own = async {
@@ -199,10 +208,18 @@ pub async fn streams(State(app): State<App>, Query(q): Query<StreamQuery>) -> Re
         }
     }
     if out.is_empty() {
-        return Err(problem.unwrap_or_else(|| AppError::NotFound("No playable stream was found for this title".into())));
+        let e = problem.unwrap_or_else(|| AppError::NotFound("No playable stream was found for this title".into()));
+        warn!("No video found after {:.1} s: {e}", start.elapsed().as_secs_f32());
+        return Err(e);
     }
     out.truncate(24);
-    Ok(Json(best_first(&app, out).await))
+    let found = start.elapsed().as_secs_f32();
+    let out = best_first(&app, &q.source, out).await;
+    if out.len() > 1 {
+        let dead = out.iter().filter(|p| p.works == Some(false)).count();
+        info!("Found {} servers in {found:.1} s and tried them in {:.1} s; {dead} do not answer", out.len(), start.elapsed().as_secs_f32() - found);
+    }
+    Ok(Json(out))
 }
 
 // ---- choosing the best server -------------------------------------------------------------------
@@ -211,6 +228,8 @@ pub async fn streams(State(app): State<App>, Query(q): Query<StreamQuery>) -> Re
 const TRIAL: Duration = Duration::from_secs(5);
 const TRIAL_BYTES: u64 = 3 * 1024 * 1024;
 const MAX_TRIALS: usize = 10;
+/// Once a server is clearly good enough, the others get this much longer to be better.
+const LAST_CALL: Duration = Duration::from_millis(700);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Speed {
@@ -218,10 +237,34 @@ struct Speed {
     rate: f64,
     /// Seconds of video received per second. Below about 1.5 playback stutters.
     ahead: f64,
+    /// Starts the way browsers expect, so it needs no converting.
+    plain: bool,
 }
 
-/// Downloads part of `url` and times it. `seconds` is how much video the whole address holds, if known.
-async fn time_download(app: &App, remote: &Remote, url: &Url, seconds: Option<f64>) -> Option<Speed> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Trial {
+    Untried,
+    Failed,
+    Worked(Speed),
+}
+
+/// Whether a piece of video starts like MPEG-TS, MP4 or sound alone. Some servers put something else in front of it;
+/// FFmpeg copes with that, browsers do not.
+fn starts_like_video(start: &[u8]) -> bool {
+    const BOXES: [&[u8]; 9] = [b"ftyp", b"styp", b"moof", b"sidx", b"moov", b"mdat", b"emsg", b"prft", b"free"];
+    let ts = start.first() == Some(&0x47) && start.get(188).is_none_or(|b| *b == 0x47);
+    let sound = start.starts_with(b"ID3") || matches!(start, [0xff, b, ..] if b & 0xe0 == 0xe0);
+    ts || sound || start.get(4..8).is_some_and(|t| BOXES.contains(&t))
+}
+
+/// A web page or an error message in the place of a video.
+fn is_text(start: &[u8]) -> bool {
+    matches!(start.iter().find(|b| !b.is_ascii_whitespace()), Some(b'<' | b'{'))
+}
+
+/// Downloads part of `url` and times it. `seconds` is how much video the whole address holds, if known; what is `secret`
+/// (encrypted) cannot be looked at.
+async fn time_download(app: &App, remote: &Remote, url: &Url, seconds: Option<f64>, secret: bool) -> Option<Speed> {
     let mut headers = HeaderMap::new();
     if seconds.is_none() {
         headers.insert(header::RANGE, format!("bytes=0-{}", TRIAL_BYTES - 1).parse().ok()?);
@@ -231,9 +274,15 @@ async fn time_download(app: &App, remote: &Remote, url: &Url, seconds: Option<f6
     let length = resp.content_length();
     let mut bytes = 0_u64;
     let mut whole = false;
+    let mut first: Vec<u8> = Vec::new();
     while bytes < TRIAL_BYTES && start.elapsed() < TRIAL / 2 {
         match tokio::time::timeout(TRIAL / 2, resp.chunk()).await {
-            Ok(Ok(Some(c))) => bytes += c.len() as u64,
+            Ok(Ok(Some(c))) => {
+                bytes += c.len() as u64;
+                if first.len() < 189 {
+                    first.extend(c.iter().take(400));
+                }
+            }
             Ok(Ok(None)) => {
                 whole = true;
                 break;
@@ -242,7 +291,7 @@ async fn time_download(app: &App, remote: &Remote, url: &Url, seconds: Option<f6
             Err(_) => break,
         }
     }
-    if bytes == 0 {
+    if bytes == 0 || (!secret && is_text(&first)) {
         return None;
     }
     let took = start.elapsed().as_secs_f64().max(0.001);
@@ -253,15 +302,15 @@ async fn time_download(app: &App, remote: &Remote, url: &Url, seconds: Option<f6
         // Without a duration, assume an ordinary 4 Mbit/s film.
         _ => rate / 500_000.0,
     };
-    Some(Speed { rate, ahead })
+    Some(Speed { rate, ahead, plain: secret || starts_like_video(&first) })
 }
 
 /// Tries one server the way the player would: playlist, quality, then a piece of video.
 async fn try_server(app: &App, token: &str) -> Option<Speed> {
     let stream = app.streams.get(token).ok()?;
-    let Target::Remote(remote) = &stream.target else { return Some(Speed { rate: f64::MAX, ahead: f64::MAX }) };
+    let Target::Remote(remote) = &stream.target else { return Some(Speed { rate: f64::MAX, ahead: f64::MAX, plain: true }) };
     if stream.kind != Kind::Hls {
-        return time_download(app, remote, &remote.url, None).await;
+        return time_download(app, remote, &remote.url, None, false).await;
     }
     let mut url = remote.url.clone();
     for _ in 0..2 {
@@ -278,38 +327,111 @@ async fn try_server(app: &App, token: &str) -> Option<Speed> {
         let info = lines[..at].iter().rev().find_map(|l| l.strip_prefix("#EXTINF:"));
         if let Some(info) = info {
             let seconds = info.split(',').next()?.trim().parse().ok()?;
-            return time_download(app, remote, &url, Some(seconds)).await;
+            let key = lines[..at].iter().rev().find_map(|l| l.strip_prefix("#EXT-X-KEY:"));
+            let secret = key.is_some_and(|k| !k.contains("METHOD=NONE"));
+            return time_download(app, remote, &url, Some(seconds), secret).await;
         }
     }
     None
 }
 
-/// Sort key, best first: working servers, then dub before sub, then those fast enough, then the fastest.
-fn preference(audio: Option<AudioKind>, speed: Option<Speed>) -> (bool, u8, bool, f64) {
-    let language = match audio {
+/// Dub plays before sub.
+fn language(audio: Option<AudioKind>) -> u8 {
+    match audio {
         Some(AudioKind::Dub) => 0,
         Some(AudioKind::Sub) => 1,
         None => 2,
+    }
+}
+
+/// Sort key, best first: working servers, then dub before sub, then the one chosen by hand, then those that need no
+/// converting, then those fast enough, then the fastest. What was not tried comes after what is known to be good.
+fn preference(p: &Playable, trial: Trial) -> (bool, u8, bool, bool, bool, f64) {
+    let speed = match trial {
+        Trial::Worked(s) => s,
+        _ => Speed { rate: 0.0, ahead: 0.0, plain: true },
     };
-    (speed.is_none(), language, speed.is_none_or(|s| s.ahead < 1.5), -speed.map_or(0.0, |s| s.rate))
+    (trial == Trial::Failed, language(p.audio), !p.favourite, !speed.plain, speed.ahead < 1.5, -speed.rate)
+}
+
+const SERVERS: &str = "servers";
+
+/// Marks the server chosen by hand. Its number or address may change from title to title, so without an exact match the
+/// letters decide.
+fn mark_favourite(app: &App, source: &str, list: &mut [Playable]) {
+    let Some(name) = app.db.setting::<HashMap<String, String>>(SERVERS).and_then(|mut all| all.remove(source)) else { return };
+    let letters = |s: &str| s.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect::<String>();
+    let wanted = letters(&name);
+    let exact = list.iter().any(|p| p.label.eq_ignore_ascii_case(&name));
+    for p in list {
+        p.favourite = if exact { p.label.eq_ignore_ascii_case(&name) } else { wanted.len() > 3 && letters(&p.label) == wanted };
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ServerChoice {
+    source: String,
+    label: String,
+}
+
+/// Remembers the server chosen by hand. From then on it is the first choice for this source, on every device.
+pub async fn choose_server(State(app): State<App>, Json(c): Json<ServerChoice>) -> Result<StatusCode> {
+    find_source(&app, &c.source)?;
+    let mut all = app.db.setting::<HashMap<String, String>>(SERVERS).unwrap_or_default();
+    all.insert(c.source, c.label.trim().chars().take(80).collect());
+    app.db.set_setting(SERVERS, &all)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Puts the server that should play by default first.
-async fn best_first(app: &App, list: Vec<Playable>) -> Vec<Playable> {
+async fn best_first(app: &App, source: &str, mut list: Vec<Playable>) -> Vec<Playable> {
+    mark_favourite(app, source, &mut list);
     if list.len() < 2 {
         return list;
     }
-    let trials = list.iter().take(MAX_TRIALS).map(|p| async {
-        tokio::time::timeout(TRIAL, try_server(app, &p.id)).await.ok().flatten()
-    });
-    let speeds = join_all(trials).await;
-    let mut ranked: Vec<_> = list
+    let best = list.iter().map(|p| language(p.audio)).min().unwrap_or(0);
+    let mut order: Vec<usize> = (0..list.len()).collect();
+    order.sort_by_key(|i| !list[*i].favourite);
+    let mut running: FuturesUnordered<_> = order
         .into_iter()
-        .enumerate()
-        .map(|(i, p)| (preference(p.audio, speeds.get(i).copied().flatten()), p))
+        .take(MAX_TRIALS)
+        .map(|i| {
+            let token = list[i].id.clone();
+            async move { (i, tokio::time::timeout(TRIAL, try_server(app, &token)).await.ok().flatten()) }
+        })
         .collect();
-    ranked.sort_by(|(a, _), (b, _)| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)).then(a.3.total_cmp(&b.3)));
-    ranked.into_iter().map(|(_, p)| p).collect()
+    let mut trials = vec![Trial::Untried; list.len()];
+    let mut end = tokio::time::Instant::now() + TRIAL + LAST_CALL;
+    while let Ok(Some((i, speed))) = tokio::time::timeout_at(end, running.next()).await {
+        trials[i] = speed.map_or(Trial::Failed, Trial::Worked);
+        let good = speed.is_some_and(|s| s.plain && s.ahead >= 1.5) && language(list[i].audio) == best;
+        if good && list[i].favourite {
+            break;
+        }
+        if good && speed.is_some_and(|s| s.ahead >= 4.0) {
+            end = end.min(tokio::time::Instant::now() + LAST_CALL);
+        }
+    }
+    let mut ranked: Vec<_> = list.into_iter().zip(trials).collect();
+    ranked.sort_by(|(a, x), (b, y)| {
+        let (a, b) = (preference(a, *x), preference(b, *y));
+        (a.0, a.1, a.2, a.3, a.4).cmp(&(b.0, b.1, b.2, b.3, b.4)).then(a.5.total_cmp(&b.5))
+    });
+    let finish = |(mut p, trial): (Playable, Trial)| {
+        match trial {
+            Trial::Untried => {}
+            Trial::Failed => p.works = Some(false),
+            Trial::Worked(s) => {
+                p.works = Some(true);
+                if !s.plain && p.safe_url.is_some() {
+                    p.recommended = "safe";
+                    p.reason.get_or_insert_with(|| "Browsers do not understand what this server sends".into());
+                }
+            }
+        }
+        p
+    };
+    ranked.into_iter().map(finish).collect()
 }
 
 #[derive(Serialize)]
@@ -387,6 +509,9 @@ pub async fn save_progress(State(app): State<App>, Json(mut p): Json<Progress>) 
         return Err(AppError::BadRequest("Incomplete progress".into()));
     }
     p.poster_url = own_picture(p.poster_url);
+    if let Some(n) = &mut p.next {
+        n.poster_url = own_picture(n.poster_url.take());
+    }
     // The credits count as watched.
     p.completed |= p.duration_secs > 60.0 && p.position_secs >= p.duration_secs * 0.93;
     app.db.save_progress(&p)?;

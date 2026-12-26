@@ -165,10 +165,14 @@ impl HttpPool {
 
 /// Reads a body up to `limit` bytes; anything longer is an error rather than a memory spike.
 pub async fn read_limited(resp: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
+    read_rest(Vec::new(), resp, limit).await
+}
+
+/// The same for a body whose beginning has already been read.
+pub async fn read_rest(mut out: Vec<u8>, resp: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
     if resp.content_length().is_some_and(|l| l > limit as u64) {
         return Err(AppError::Upstream("The response is too large".into()));
     }
-    let mut out = Vec::new();
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk?;
