@@ -50,7 +50,9 @@ async function inspect() {
   const pid = sh(`pidof ${APP}`).split(' ')[0];
   const socket = await until(() => sh('cat /proc/net/unix').split('\n').map((l) => l.split('@')[1]).find((n) => n && n.trim() === 'webview_devtools_remote_' + pid), 20000);
   adb('forward', 'tcp:19222', 'localabstract:' + socket.trim());
-  const page = (await (await fetch('http://127.0.0.1:19222/json')).json()).find((p) => p.type === 'page');
+  // It is listed as soon as it has begun to load.
+  const page = await until(async () => (await (await fetch('http://127.0.0.1:19222/json')).json()).find((p) => p.type === 'page' && /localhost|127\.0\.0\.1/.test(p.url)), 60000);
+  if (!page) throw new Error('the app shows no page: ' + (await (await fetch('http://127.0.0.1:19222/json')).text()).slice(0, 400));
   const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map();
   let id = 0;
   await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
@@ -77,7 +79,7 @@ async function inspect() {
   for (const f of ['Rustflix Films/Blue Hour (2021).mp4', 'Rustflix Films/Hard Case (2024).mkv', 'Rustflix Shows/Night Train S01E01.mp4', 'Rustflix Shows/Night Train S01E02.mp4']) {
     sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Movies/${encodeURI(f)}"`);
   }
-  adb('logcat', '-c');
+  try { adb('logcat', '-c'); } catch (e) { /* old phones refuse now and then */ }
   adb('forward', 'tcp:18080', 'tcp:8080');
 
   const began = Date.now();
