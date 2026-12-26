@@ -265,6 +265,8 @@ async fn several_players_are_opened_at_the_same_time() {
     assert_eq!(list.as_array().unwrap().len(), 8, "{list:#}");
     // One after the other they would take at least four seconds.
     assert!(start.elapsed() < Duration::from_millis(3500), "{:?}", start.elapsed());
+    // A site that is busy for a moment is asked a second time.
+    assert_eq!(s.get(&format!("/api/streams?source={c}&item=%2Fbusy%2Fplayer")).await.status(), 200);
 }
 
 #[tokio::test]

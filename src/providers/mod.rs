@@ -278,10 +278,17 @@ impl Fetcher {
         if let Some(r) = referer.filter(|_| !has_referer) {
             req = req.header(header::REFERER, r.as_str());
         }
-        let resp = req.send().await?;
+        let again = req.try_clone();
+        let mut resp = req.send().await?;
+        let challenge = |r: &reqwest::Response| r.headers().get("cf-mitigated").is_some();
+        // A busy site often answers a moment later.
+        if matches!(resp.status().as_u16(), 429 | 500 | 502..=504) && !challenge(&resp) && let Some(again) = again {
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            resp = again.send().await?;
+        }
         let status = resp.status();
         if !status.is_success() {
-            let challenge = resp.headers().get("cf-mitigated").is_some();
+            let challenge = challenge(&resp);
             return Err(AppError::Upstream(if challenge {
                 "This site shows a browser check to automated visitors, so it cannot be connected".into()
             } else {

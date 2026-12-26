@@ -75,7 +75,7 @@ RF.pages.watch = function (root, route) {
     clearTimeout(lateTimer);
     lateTimer = setTimeout(function () {
       if (stream && !video.paused && !video.ended && video.readyState < 3) { recover(stream.label + ' does not answer.', true); }
-    }, mode === 'safe' ? 60000 : 20000);
+    }, mode === 'safe' ? 60000 : stream.works ? 15000 : 20000);
   }
 
   function play(next, nextMode, at) {
