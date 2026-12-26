@@ -1,0 +1,7 @@
+files.txt
+shots-26/emulator.txt
+shots-26/output.txt
+shots-26/sdk.txt
+shots-34/emulator.txt
+shots-34/output.txt
+shots-34/sdk.txt

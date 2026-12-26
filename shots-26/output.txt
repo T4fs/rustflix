@@ -1,0 +1,91 @@
+== tools (11:52:51)
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
+phone.avd
+phone.ini
+crw-rw-rw- 1 root kvm 10, 232 Dec 26 11:52 /dev/kvm
+/dev/root       145G   64G   82G  44% /
+== start (11:53:53)
+== test (11:54:37)
+Hard Case (2024).mkv: 1 file pushed, 0 skipped. 133.4 MB/s (16503452 bytes in 0.118s)
+/data/app/io.github.t4fs.rustflix-ZvMuMg1h1mF8Lt4uDNkrlg==//lib/x86_64/libffmpeg.so
+--- speed test
+    0m01.24s real     0m00.56s user     0m00.06s system
+  Duration: N/A, start: 0.000000, bitrate: N/A
+  Stream #0:0: Video: wrapped_avframe, yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], 30 fps, 30 tbr, 30 tbn
+  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> h264 (h264_mediacodec))
+[amediacodec_ndk @ 0x71cb9ec59000] getName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x71cb9ec59000] releaseName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x71cb9ec59000] setAsyncNotifyCallback() unavailable from libmediandk.so
+[h264_mediacodec @ 0x71cb9f845a80] Use 1 as the default MediaFormat i-frame-interval, please set gop_size properly (>= fps)
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 30 fps, 30 tbn
+[out#0/null @ 0x71cb9f83fc00] video:1047KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=   60 fps= 58 q=-0.0 Lsize=N/A time=00:00:01.96 bitrate=N/A speed=1.92x elapsed=0:00:01.02    
+total 8
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:55 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:55 ..
+--- only decoding
+    0m01.26s real     0m02.84s user     0m00.12s system
+    ENCODER         : Lavf62.3.100
+  Duration: 00:00:40.01, start: 0.000000, bitrate: 3300 kb/s
+  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 24 fps, 24 tbr, 1k tbn
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> wrapped_avframe (native))
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: wrapped_avframe, yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], q=2-31, 200 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x75830463fcc0] video:99KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps=235 q=-0.0 Lsize=N/A time=00:00:10.00 bitrate=N/A speed=9.77x elapsed=0:00:01.02    
+total 8
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:55 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:55 ..
+--- file, picture only
+    0m03.51s real     0m05.03s user     0m00.33s system
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+[amediacodec_ndk @ 0x7dea4be42c00] getName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x7dea4be42c00] releaseName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x7dea4be42c00] setAsyncNotifyCallback() unavailable from libmediandk.so
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x7dea4be3fcc0] video:4943KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps= 72 q=-0.0 Lsize=N/A time=00:00:09.95 bitrate=N/A speed=2.98x elapsed=0:00:03.33    
+total 8
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:55 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:55 ..
+--- with vbr
+    0m03.36s real     0m05.20s user     0m00.35s system
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+[amediacodec_ndk @ 0x775489642c00] getName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x775489642c00] releaseName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x775489642c00] setAsyncNotifyCallback() unavailable from libmediandk.so
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x77548963fcc0] video:4943KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps= 76 q=-0.0 Lsize=N/A time=00:00:09.95 bitrate=N/A speed=3.14x elapsed=0:00:03.17    
+total 8
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:55 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:55 ..
+--- with forced keyframes
+    0m03.52s real     0m05.10s user     0m00.37s system
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+[amediacodec_ndk @ 0x725190842c00] getName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x725190842c00] releaseName() unavailable from libmediandk.so
+[amediacodec_ndk @ 0x725190842c00] setAsyncNotifyCallback() unavailable from libmediandk.so
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x72519083fcc0] video:4943KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps= 72 q=-0.0 Lsize=N/A time=00:00:09.95 bitrate=N/A speed=2.98x elapsed=0:00:03.33    
+total 8
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:55 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:55 ..
+--- to segments

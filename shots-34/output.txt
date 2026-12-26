@@ -1,0 +1,129 @@
+== tools (11:52:43)
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
+phone.avd
+phone.ini
+crw-rw-rw- 1 root kvm 10, 232 Dec 26 11:52 /dev/kvm
+/dev/root       145G   64G   81G  45% /
+== start (11:53:28)
+== test (11:53:52)
+Hard Case (2024).mkv: 1 file pushed, 0 skipped. 40.1 MB/s (16503452 bytes in 0.393s)
+/data/app/~~pkJ0e_WRn1RCW4Cvi3iDXg==/io.github.t4fs.rustflix-YF74G91BhUJHiMorQZs9qA==//lib/x86_64/libffmpeg.so
+--- speed test
+    0m01.37s real     0m00.21s user     0m00.13s system
+ffmpeg stats and -progress period set to 9.
+Input #0, lavfi, from 'testsrc2=s=1920x1080:r=30:d=2':
+  Duration: N/A, start: 0.000000, bitrate: N/A
+  Stream #0:0: Video: wrapped_avframe, yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], 30 fps, 30 tbr, 30 tbn
+  Stream #0:0 -> #0:0 (wrapped_avframe (native) -> h264 (h264_mediacodec))
+[h264_mediacodec @ 0x7fedfb46a400] Use 1 as the default MediaFormat i-frame-interval, please set gop_size properly (>= fps)
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 30 fps, 30 tbn
+[out#0/null @ 0x7feeeb460240] video:1046KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=   60 fps=0.0 q=-0.0 Lsize=N/A time=00:00:01.96 bitrate=N/A speed=1.99x elapsed=0:00:00.98    
+total 16
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:54 ..
+--- only decoding
+    0m01.11s real     0m01.53s user     0m00.17s system
+    ENCODER         : Lavf62.3.100
+  Duration: 00:00:40.01, start: 0.000000, bitrate: 3300 kb/s
+  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 24 fps, 24 tbr, 1k tbn
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> wrapped_avframe (native))
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: wrapped_avframe, yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], q=2-31, 200 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x7614eba23d80] video:99KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps=238 q=-0.0 Lsize=N/A time=00:00:10.00 bitrate=N/A speed= 9.9x elapsed=0:00:01.01    
+total 16
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:54 ..
+--- file, picture only
+    0m06.52s real     0m02.71s user     0m00.23s system
+    ENCODER         : Lavf62.3.100
+  Duration: 00:00:40.01, start: 0.000000, bitrate: 3300 kb/s
+  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 24 fps, 24 tbr, 1k tbn
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x76396f664200] video:4941KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps= 38 q=-0.0 Lsize=N/A time=00:00:09.95 bitrate=N/A speed=1.56x elapsed=0:00:06.39    
+total 16
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:54 ..
+--- with vbr
+    0m04.15s real     0m02.67s user     0m00.24s system
+    ENCODER         : Lavf62.3.100
+  Duration: 00:00:40.01, start: 0.000000, bitrate: 3300 kb/s
+  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 24 fps, 24 tbr, 1k tbn
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x7e7204153880] video:4941KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps= 59 q=-0.0 Lsize=N/A time=00:00:09.95 bitrate=N/A speed=2.46x elapsed=0:00:04.04    
+total 16
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:54 ..
+--- with forced keyframes
+    0m03.54s real     0m02.62s user     0m00.30s system
+    ENCODER         : Lavf62.3.100
+  Duration: 00:00:40.01, start: 0.000000, bitrate: 3300 kb/s
+  Stream #0:0: Video: hevc (Main 10), yuv420p10le(tv, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 24 fps, 24 tbr, 1k tbn
+      ENCODER         : Lavc62.11.100 libx265
+  Stream #0:1: Audio: opus, 48000 Hz, 5.1, fltp
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+Output #0, null, to 'pipe:':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 24 tbn
+[out#0/null @ 0x72c847a78f80] video:4941KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  240 fps= 71 q=-0.0 Lsize=N/A time=00:00:09.95 bitrate=N/A speed=2.94x elapsed=0:00:03.38    
+total 16
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:54 ..
+--- to segments
+    0m00.40s real     0m00.23s user     0m00.10s system
+      ENCODER         : Lavc62.11.100 libopus
+  Stream #0:0 -> #0:0 (hevc (native) -> h264 (h264_mediacodec))
+Output #0, hls, to 'o/m.m3u8':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 90k tbn
+[hls @ 0x7c1d82d07340] Opening 'o/s0.ts.tmp' for writing
+[hls @ 0x7c1d82d07340] Opening 'o/m.m3u8.tmp' for writing
+[out#0/hls @ 0x7c1d92d0cdc0] video:0KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+[out#0/hls @ 0x7c1d92d0cdc0] Output file is empty, nothing was encoded(check -ss / -t / -frames parameters if used)
+frame=    0 fps=0.0 q=0.0 Lsize=N/A time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.31    
+total 28
+drwxrwxrwx 2 shell shell 4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell 4096 2026-12-26 11:54 ..
+-rw-rw-rw- 1 shell shell  140 2026-12-26 11:54 m.m3u8
+-rw-rw-rw- 1 shell shell    0 2026-12-26 11:54 s0.ts
+--- with sound to segments
+    0m00.67s real     0m00.46s user     0m00.14s system
+  Stream #0:1 -> #0:1 (opus (native) -> aac (native))
+Output #0, hls, to 'o/m.m3u8':
+  Stream #0:0: Video: h264, nv12(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 4000 kb/s, 24 fps, 90k tbn
+  Stream #0:1: Audio: aac (LC), 48000 Hz, stereo, fltp, 128 kb/s
+[hls @ 0x719d55f5e980] Opening 'o/s0.ts.tmp' for writing
+[hls @ 0x719d55f5e980] Opening 'o/m.m3u8.tmp' for writing
+[out#0/hls @ 0x719e05f60880] video:0KiB audio:157KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=    0 fps=0.0 q=0.0 Lsize=N/A time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.57    
+[aac @ 0x719df5f67f00] Qavg: 397.581
+total 204
+drwxrwxrwx 2 shell shell   4096 2026-12-26 11:54 .
+drwxrwx--x 3 shell shell   4096 2026-12-26 11:54 ..
+-rw-rw-rw- 1 shell shell    140 2026-12-26 11:54 m.m3u8
+-rw-rw-rw- 1 shell shell 177096 2026-12-26 11:54 s0.ts
+#EXTM3U
+#EXT-X-VERSION:6
+#EXT-X-TARGETDURATION:0
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXTINF:0.000000,
+s0.ts
+#EXT-X-ENDLIST
