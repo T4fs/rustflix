@@ -53,6 +53,12 @@ jobs:
           key: windows-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with: { name: exe, path: out/Rustflix.exe, retention-days: 7 }
+      - name: The app opens, closes to the clock and quits
+        shell: pwsh
+        run: ./tests/windows.ps1 out/Rustflix.exe shots-windows *>&1 | Tee-Object -Append log-windows.txt; exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-windows, path: shots-windows, if-no-files-found: ignore, retention-days: 7 }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: log-windows, path: log-windows.txt, retention-days: 7 }
