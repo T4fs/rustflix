@@ -62,10 +62,9 @@ fn args<const N: usize>(list: [&str; N]) -> Vec<OsString> {
 /// The last thing FFmpeg said, for error messages, without the addresses and memory positions it puts in front.
 pub fn tail(stderr: &str) -> String {
     let last = stderr.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("no reason given");
-    let words = last.split_whitespace().filter(|w| !w.contains("://") && !w.starts_with("0x") && !w.starts_with("file:"));
-    let text = words.collect::<Vec<_>>().join(" ");
-    let text = if text.starts_with('[') { text.split_once("] ").map_or(text.as_str(), |(_, rest)| rest).to_string() } else { text };
-    text.chars().take(200).collect()
+    let last = if last.starts_with('[') { last.split_once("] ").map_or(last, |(_, rest)| rest) } else { last };
+    let words = last.split_whitespace().filter(|w| !w.contains("://") && !w.starts_with("file:"));
+    words.collect::<Vec<_>>().join(" ").chars().take(200).collect()
 }
 
 impl Tools {
