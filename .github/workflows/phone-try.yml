@@ -1,0 +1,35 @@
+name: phone-try
+on: { push: { branches: [phone-try] } }
+permissions: { contents: write }
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, image: google_apis, device: pixel_6 }
+          - { api: 26, image: google_apis, device: Nexus 5 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Phone
+        run: bash tests/phone.sh ${{ matrix.api }} "${{ matrix.image }}" "${{ matrix.device }}" https://raw.githubusercontent.com/T4fs/rustflix/f0afab00449b8b8878b699a606b0619df0e2332b/apk/test.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'shots-${{ matrix.api }}', path: 'shots-${{ matrix.api }}', retention-days: 3 }
+  deliver:
+    needs: phone
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - run: |
+          cd out && find . -type f | sed 's|^\./||' | sort > files.txt
+          git init -q -b phone-out && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Phones for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" phone-out
