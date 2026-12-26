@@ -4,6 +4,7 @@ use super::play::attachment;
 use crate::{
     db::{ConnectionRow, Library, now},
     error::{AppError, Result},
+    media::install::{self, Install},
     net::FromThisPc,
     providers::{self, Fetcher, MediaProvider, MediaType, blueprint::Resolver, inspect::Report, local},
     state::{Access, App},
@@ -38,6 +39,20 @@ pub struct Settings {
     remote_access: bool,
     /// Whether this browser runs on the PC itself and may change paths and remote access.
     on_this_pc: bool,
+    /// What Rustflix runs on: `PC` or `phone`.
+    machine: &'static str,
+    /// Where other devices open Rustflix; missing without a network.
+    lan_url: Option<String>,
+    /// `ready`, `missing`, `installing` or `failed`.
+    ffmpeg: &'static str,
+    ffmpeg_problem: Option<String>,
+    can_install_ffmpeg: bool,
+    /// How the other Rustflixes in this network see this one.
+    device_name: String,
+}
+
+fn lan_url(app: &App) -> Option<String> {
+    crate::discovery::lan_ip().map(|ip| format!("http://{ip}:{}", app.port()))
 }
 
 pub async fn settings(State(app): State<App>, Extension(local): Extension<FromThisPc>) -> Json<Settings> {
@@ -52,7 +67,30 @@ pub async fn settings(State(app): State<App>, Extension(local): Extension<FromTh
         debug_overlay: app.db.setting("debug_overlay").unwrap_or(false),
         remote_access: app.remote_access(),
         on_this_pc: local.0,
+        machine: crate::MACHINE,
+        lan_url: lan_url(&app),
+        ffmpeg: match (app.install(), app.tools().ffmpeg.is_some()) {
+            (Install::Running, _) => "installing",
+            (_, true) => "ready",
+            (Install::Failed(_), _) => "failed",
+            _ => "missing",
+        },
+        ffmpeg_problem: match app.install() {
+            Install::Failed(why) => Some(why),
+            _ => None,
+        },
+        can_install_ffmpeg: install::winget().is_some(),
+        device_name: crate::nearby::own_name(&app),
     })
+}
+
+/// Gets FFmpeg after a click in Settings. Only the person at the PC may install a program there.
+pub async fn install_ffmpeg(State(app): State<App>, Extension(local): Extension<FromThisPc>) -> Result<StatusCode> {
+    if !local.0 {
+        return Err(AppError::Forbidden(format!("FFmpeg can only be installed on the {} itself", crate::MACHINE)));
+    }
+    install::start(&app);
+    Ok(StatusCode::ACCEPTED)
 }
 
 #[derive(Deserialize, Default)]
@@ -65,6 +103,7 @@ pub struct SettingsPatch {
     playback_mode: Option<String>,
     debug_overlay: Option<bool>,
     remote_access: Option<bool>,
+    device_name: Option<String>,
 }
 
 /// These settings decide which program the server runs, so only a plain local path to the expected program counts.
@@ -89,7 +128,7 @@ pub async fn save_settings(
     Json(p): Json<SettingsPatch>,
 ) -> Result<StatusCode> {
     if !local.0 && (p.ffmpeg_path.is_some() || p.browser_path.is_some() || p.remote_access.is_some()) {
-        return Err(AppError::Forbidden("Program paths and remote access can only be changed on the PC itself".into()));
+        return Err(AppError::Forbidden(format!("Program paths and remote access can only be changed on the {} itself", crate::MACHINE)));
     }
     let one_of = |v: &Option<String>, allowed: &[&str]| match v {
         Some(v) if !allowed.contains(&v.as_str()) => Err(AppError::BadRequest(format!("Unknown choice: {v}"))),
@@ -106,6 +145,7 @@ pub async fn save_settings(
         ("browser_path", &p.browser_path),
         ("transcode_quality", &p.transcode_quality),
         ("playback_mode", &p.playback_mode),
+        ("device_name", &p.device_name),
     ];
     for (key, value) in texts {
         if let Some(v) = value {
@@ -144,7 +184,7 @@ pub async fn accept_risk(State(app): State<App>) -> Result<Json<Value>> {
     Ok(Json(json!({ "risk_accepted": at })))
 }
 
-fn require_acceptance(app: &App) -> Result<()> {
+pub fn require_acceptance(app: &App) -> Result<()> {
     if app.db.setting::<i64>("risk_accepted").is_some() { Ok(()) } else { Err(AppError::RiskNotAccepted) }
 }
 
@@ -204,6 +244,7 @@ pub async fn add_connection(State(app): State<App>, Json(c): Json<NewConnection>
 pub struct ConnectionPatch {
     name: Option<String>,
     enabled: Option<bool>,
+    shared: Option<bool>,
     priority: Option<i64>,
     blueprint: Option<Value>,
 }
@@ -214,6 +255,7 @@ pub async fn update_connection(
     Json(p): Json<ConnectionPatch>,
 ) -> Result<Json<ConnectionRow>> {
     let mut row = app.db.connection(id)?;
+    let changed = p.blueprint.as_ref().is_some_and(|b| *b != row.blueprint);
     if let Some(b) = p.blueprint {
         draft(&app, &row.kind, &b)?;
         row.base_url = base_url(&b)?;
@@ -223,9 +265,17 @@ pub async fn update_connection(
         row.name = n.chars().take(60).collect();
     }
     row.enabled = p.enabled.unwrap_or(row.enabled);
+    if p.shared == Some(true) && crate::nearby::personal(&row.blueprint) {
+        return Err(AppError::BadRequest(format!("The address of {} contains your personal access, so it stays on this device", row.name)));
+    }
+    row.shared = p.shared.unwrap_or(row.shared);
     row.priority = p.priority.unwrap_or(row.priority);
     app.db.update_connection(&row)?;
     forget(&app, &row.source_id());
+    if changed {
+        // Read with other rules, so it may have been wrong.
+        app.db.forget_titles(&row.source_id())?;
+    }
     Ok(Json(app.db.connection(id)?))
 }
 
@@ -260,7 +310,7 @@ pub async fn check_connection(State(app): State<App>, Path(id): Path<i64>) -> Re
 }
 
 /// Cookies and tokens are secrets, so a shared blueprint leaves them out unless asked.
-fn without_secrets(mut blueprint: Value) -> Value {
+pub fn without_secrets(mut blueprint: Value) -> Value {
     if let Some(h) = blueprint.get_mut("headers").and_then(Value::as_object_mut) {
         h.retain(|k, _| !matches!(k.to_lowercase().as_str(), "cookie" | "authorization" | "x-api-key"));
     }
@@ -368,7 +418,8 @@ pub async fn add_library(State(app): State<App>, Json(l): Json<NewLibrary>) -> R
         return Err(AppError::BadRequest("Network paths are not supported. Map the share to a drive letter first.".into()));
     }
     if !path.is_absolute() || !path.is_dir() {
-        return Err(AppError::BadRequest(format!("There is no folder {typed} on the PC. Enter the full path, for example D:\\Videos\\Movies")));
+        let example = if cfg!(windows) { r"D:\Videos\Movies" } else { "/home/me/Videos" };
+        return Err(AppError::BadRequest(format!("There is no folder {typed} on this {}. Enter the full path, for example {example}", crate::MACHINE)));
     }
     if path.parent().is_none() {
         return Err(AppError::BadRequest("Choose a folder, not a whole drive".into()));
@@ -401,18 +452,38 @@ pub struct FolderQuery {
     path: String,
 }
 
+#[derive(Serialize)]
+struct Folder {
+    name: String,
+    path: String,
+}
+
+/// Where the picker starts: the folders most people keep videos in, then the storage as a whole.
+fn starting_points(storage: &[PathBuf]) -> Vec<Folder> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let mut usual: Vec<(String, PathBuf)> = Vec::new();
+    if let Some(home) = storage.first().or(home.as_ref()) {
+        usual.extend(["Movies", "Videos", "Download", "Downloads", "DCIM"].map(|n| (n.to_string(), home.join(n))));
+    }
+    for (i, path) in storage.iter().enumerate() {
+        usual.push((if i == 0 { "All folders" } else { "Memory card" }.to_string(), path.clone()));
+    }
+    if cfg!(windows) {
+        usual.extend(('A'..='Z').map(|d| (format!("Drive {d}:"), PathBuf::from(format!("{d}:\\")))));
+    } else if storage.is_empty() {
+        usual.push(("All folders".into(), "/".into()));
+    }
+    let found = usual.into_iter().filter(|(_, p)| p.is_dir());
+    found.map(|(name, p)| Folder { name, path: p.to_string_lossy().into_owned() }).collect()
+}
+
 /// Folder picker for the browser on the PC. Other devices may not look around in the file system.
-pub async fn folders(Extension(local): Extension<FromThisPc>, Query(q): Query<FolderQuery>) -> Result<Json<Value>> {
+pub async fn folders(State(app): State<App>, Extension(local): Extension<FromThisPc>, Query(q): Query<FolderQuery>) -> Result<Json<Value>> {
     if !local.0 {
-        return Err(AppError::Forbidden("Folders can only be browsed on the PC itself. You can still type a path.".into()));
+        return Err(AppError::Forbidden(format!("Folders can only be browsed on the {} itself. You can still type a path.", crate::MACHINE)));
     }
     if q.path.is_empty() {
-        let roots: Vec<String> = if cfg!(windows) {
-            ('A'..='Z').map(|d| format!("{d}:\\")).filter(|d| FsPath::new(d).is_dir()).collect()
-        } else {
-            vec!["/".into()]
-        };
-        return Ok(Json(json!({ "path": "", "parent": null, "folders": roots })));
+        return Ok(Json(json!({ "path": "", "parent": null, "folders": starting_points(&app.cfg.folders) })));
     }
     let path = PathBuf::from(&q.path);
     if q.path.starts_with(r"\\") || !path.is_absolute() {
@@ -425,8 +496,10 @@ pub async fn folders(Extension(local): Extension<FromThisPc>, Query(q): Query<Fo
         .filter(|n| !n.starts_with(['.', '$']))
         .collect();
     list.sort_by_key(|n| n.to_lowercase());
-    let full: Vec<String> = list.iter().map(|n| path.join(n).to_string_lossy().into_owned()).collect();
-    let parent = path.parent().map_or(String::new(), |p| p.to_string_lossy().into_owned());
+    let full: Vec<Folder> = list.into_iter().map(|name| Folder { path: path.join(&name).to_string_lossy().into_owned(), name }).collect();
+    // From the top of the storage, Back leads to the starting points.
+    let top = app.cfg.folders.contains(&path);
+    let parent = path.parent().filter(|_| !top).map_or(String::new(), |p| p.to_string_lossy().into_owned());
     Ok(Json(json!({ "path": q.path, "parent": parent, "folders": full })))
 }
 
@@ -448,10 +521,9 @@ pub async fn diagnostics(State(app): State<App>, headers: HeaderMap) -> Result<J
     let shown = |p: &Option<PathBuf>| p.as_ref().map(|p| p.display().to_string());
     let dir = app.cfg.cache_dir.clone();
     let cache = tokio::task::spawn_blocking(move || folder_size(&dir)).await.unwrap_or(0);
-    let lan = crate::discovery::lan_ip().map(|ip| format!("http://{ip}:{}", app.port()));
     Ok(Json(json!({
-        "version": env!("CARGO_PKG_VERSION"),
-        "lan_url": lan,
+        "version": env!("RUSTFLIX_VERSION"),
+        "lan_url": lan_url(&app),
         "ffmpeg": shown(&tools.ffmpeg),
         "ffmpeg_version": tools.ffmpeg_version,
         "encoder": tools.encoder,

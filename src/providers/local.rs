@@ -2,7 +2,9 @@
 
 use super::{
     Browse, Card, CatalogPage, Episode, HomeFeed, Location, MediaDetails, MediaProvider, MediaType, ResolvedStream, Shelf,
-    StreamKind, SubtitleTrack, genre_list, paginate,
+    StreamKind, SubtitleTrack,
+    facts::Facts,
+    genre_list, paginate,
     site::{group_seasons, language_code},
     sort_cards, tmdb,
 };
@@ -190,6 +192,7 @@ impl LocalProvider {
                 .and_then(|m| m["genres"].as_array())
                 .map(|g| g.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_default(),
+            facts: Facts { episodes: is_series.then_some(group.len() as u32), format: Some(if is_series { "series" } else { "film" }.into()), ..Facts::default() },
             ..Card::default()
         }
     }
@@ -261,6 +264,10 @@ fn sidecar_subtitles(video: &Path) -> Vec<SubtitleTrack> {
 
 #[async_trait]
 impl MediaProvider for LocalProvider {
+    fn lists_say_all(&self) -> bool {
+        true
+    }
+
     async fn home(&self) -> Result<HomeFeed> {
         let items: Vec<Card> = self.cards()?.into_iter().take(40).collect();
         let shelves = if items.is_empty() { Vec::new() } else { vec![Shelf { title: self.library.name.clone(), items }] };

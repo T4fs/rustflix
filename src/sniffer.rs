@@ -52,6 +52,15 @@ pub fn is_blocked_host(host: &str) -> bool {
     BLOCKED_HOSTS.iter().any(|b| host == *b || host.strip_suffix(b).is_some_and(|h| h.ends_with('.')))
 }
 
+/// Why a page that only works in a real browser cannot be read.
+pub fn no_browser(what: &str) -> String {
+    if cfg!(feature = "sniffer") {
+        format!("{what} Rustflix can open it in Chrome, Edge or Brave, but none was found. Settings → Playback has a field for the path.")
+    } else {
+        format!("{what} Only Rustflix on a PC can open such pages, because it borrows the browser there.")
+    }
+}
+
 /// Finds Edge, Chrome, Brave or Chromium. `chosen` is the path from Settings.
 pub fn find_browser(chosen: Option<&str>) -> Option<PathBuf> {
     if let Some(p) = chosen.map(PathBuf::from).filter(|p| p.is_file()) {
@@ -90,17 +99,17 @@ pub fn find_browser(chosen: Option<&str>) -> Option<PathBuf> {
 #[cfg(not(feature = "sniffer"))]
 impl Sniffer {
     pub async fn sniff(&self, _: &App, _: &Url, _: Option<&str>, _: bool) -> Result<Sniffed> {
-        Err(AppError::Unsupported("This build of Rustflix has no headless sniffer".into()))
+        Err(AppError::Unsupported(no_browser("This page loads its video with JavaScript.")))
     }
 
     pub async fn render(&self, _: &App, _: &Url, _: Option<&str>, _: bool) -> Result<(String, Url)> {
-        Err(AppError::Unsupported("This build of Rustflix has no headless sniffer".into()))
+        Err(AppError::Unsupported(no_browser("This page builds its lists with JavaScript.")))
     }
 }
 
 #[cfg(feature = "sniffer")]
 mod headless {
-    use super::{AppError, ResolvedStream, Result, Sniffed, Sniffer, App, Url, is_blocked_host};
+    use super::{AppError, ResolvedStream, Result, Sniffed, Sniffer, App, Url, is_blocked_host, no_browser};
     use crate::{
         net::check_url,
         providers::{Location, StreamKind, kind_from_url, site::{quality_label, subtitle_track}},
@@ -206,7 +215,7 @@ mod headless {
         /// the connection allows it) the home network.
         async fn open(app: &App, user_agent: Option<&str>, allow_private: bool) -> Result<Self> {
             let exe = app.tools().browser.ok_or_else(|| {
-                AppError::Unsupported("No Chrome, Edge or Brave was found on the PC. Set its path in Settings → Playback.".into())
+                AppError::Unsupported(no_browser("This page needs a browser."))
             })?;
             let profile = app.cfg.browser_dir().join(format!("{:016x}", rand::random::<u64>()));
             std::fs::create_dir_all(&profile)?;

@@ -12,7 +12,8 @@ RF.icons = {
   plus: 'M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z',
   check: 'M9.5 18.5L3 12l2.2-2.2 4.3 4.3 9.3-9.3L21 7z',
   left: 'M15.5 3.5L18 6l-6 6 6 6-2.5 2.5L7 12z',
-  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z'
+  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z',
+  down: 'M3.5 8.5L6 6l6 6 6-6 2.5 2.5L12 17z'
 };
 
 /* Drawn as outlines, for the dock. */
@@ -21,7 +22,20 @@ RF.outlines = {
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   tv: 'M3.5 8h17v11h-17zM8 3.5L12 8l4-4.5',
   spark: 'M12 3.5l2.4 6.1 6.1 2.4-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4z',
-  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z'
+  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z',
+  folder: 'M3.5 6h6l2 2.5h9V19h-17z',
+  globe: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17',
+  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5',
+  pen: 'M4.5 19.5l1-4.3L16 4.7a2 2 0 0 1 2.9 0l.4.4a2 2 0 0 1 0 2.9L8.8 18.5zM14 6.7l3.3 3.3',
+  people: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c0-3.5 2.9-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.3 3.3 0 0 1 0 6.2M18 14.3c2.2.7 3.5 2.5 3.5 5.2',
+  plug: 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4',
+  screen: 'M3.5 5h17v11.5h-17zM10 8.3l4.5 2.5-4.5 2.5zM8.5 20h7',
+  pulse: 'M3 12.5h4L9.8 6l4 13 2.7-6.5H21',
+  sort: 'M7 5v14M3.5 15.5L7 19l3.5-3.5M13 6.5h7.5M13 12h5.5M13 17.5h3',
+  funnel: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  key: 'M8 15.5a4 4 0 1 1 3.4-6.1L20 9.5V13h-2.5v2.5H14V13h-2.3A4 4 0 0 1 8 15.5zM7.5 11.5h.01'
 };
 
 RF.icon = function (name) {
@@ -99,15 +113,20 @@ RF.request = function (method, url, body, done) {
     if (xhr.status >= 200 && xhr.status < 300) {
       finish(null, data);
     } else {
+      /* New pages, but still the old program. */
+      if (data && data.message === 'Unknown API address') { data.message = 'Rustflix has been updated. Close it on the ' + RF.machine() + ' and start it again to use this.'; }
       finish({ code: (data && data.error) || 'http', message: (data && data.message) || ('The server answered with error ' + xhr.status) });
     }
   };
-  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix on the PC cannot be reached. Is it still running?' }); };
+  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix cannot be reached. Is it still running on the ' + RF.machine() + '?' }); };
   xhr.ontimeout = function () { finish({ code: 'timeout', message: 'This took too long. Try again.' }); };
   xhr.onabort = function () { finished = true; };
   xhr.send(body ? JSON.stringify(body) : null);
   return xhr;
 };
+
+/* What Rustflix runs on, for texts: a PC or a phone. */
+RF.machine = function () { return (RF.settings && RF.settings.machine) || 'PC'; };
 
 RF.get = function (url, params, done) { return RF.request('GET', url + RF.query(params || {}), null, done); };
 RF.post = function (url, body, done) { return RF.request('POST', url, body || {}, done); };
@@ -176,6 +195,10 @@ RF.leave = null;
 
 RF.render = function () {
   var route = RF.parsePath();
+  if (RF.askWho() && route.name !== 'profiles') {
+    history.replaceState(history.state, '', '/profiles' + RF.query({ to: location.pathname + location.search }));
+    route = RF.parsePath();
+  }
   var page = RF.pages[route.name] || RF.pages.home;
   var root = document.getElementById('page');
   if (RF.leave) { RF.leave(); RF.leave = null; }
@@ -183,6 +206,7 @@ RF.render = function () {
   RF.visit = (RF.visit || 0) + 1;
   RF.clear(root);
   root.className = 'page';
+  document.body.setAttribute('data-page', page === RF.pages.home ? 'home' : route.name);
   document.title = 'Rustflix';
   RF.light('');
   RF.nav(route);
@@ -198,9 +222,16 @@ RF.live = function (fn) {
   };
 };
 
+/* Every entry of the history knows how many pages of Rustflix lie before it. */
+RF.depth = function () { return (history.state && history.state.depth) || 0; };
+
 RF.go = function (path, replace) {
-  if (replace) { history.replaceState(null, '', path); } else { history.pushState(null, '', path); }
+  if (replace) { history.replaceState(history.state, '', path); } else { history.pushState({ depth: RF.depth() + 1 }, '', path); }
   RF.render();
+};
+
+RF.back = function () {
+  if (RF.depth()) { history.back(); } else { RF.go('/', true); }
 };
 
 RF.link = function (spec, path, attrs, children) {
@@ -1000,7 +1031,10 @@ RF.nav = function (route) {
     /* The dock floats at the bottom, in reach of both thumbs. */
     RF.tabBar = RF.el('nav.dock', { 'aria-label': 'Main' });
     document.body.appendChild(RF.tabBar);
-    RF.searchBox = RF.el('input', { type: 'search', placeholder: 'What do you want to watch?', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+    /* Shown on the page of a title; in its own window Rustflix has no Back button from the browser. */
+    RF.backButton = RF.el('button.back', { type: 'button', 'aria-label': 'Back', onclick: RF.back }, RF.icon('left'));
+    bar.appendChild(RF.backButton);
+    RF.searchBox = RF.el('input', { type: 'search', placeholder: window.innerWidth > 600 ? 'What do you want to watch?' : 'Search', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
     RF.searchBox.oninput = function () {
       clearTimeout(RF.searchTimer);
       RF.searchTimer = setTimeout(RF.searchNow, 400);
@@ -1015,10 +1049,17 @@ RF.nav = function (route) {
     bar.appendChild(RF.searchForm);
     RF.gear = RF.link('a.gear', '/settings', { 'aria-label': 'Settings' }, [RF.draw('0 0 24 24', 'line', [['path', { d: 'M10.2 5.4L10.6 2.9A9.2 9.2 0 0 1 13.4 2.9L13.8 5.4A6.8 6.8 0 0 1 15.4 6.1L17.4 4.6A9.2 9.2 0 0 1 19.4 6.6L17.9 8.6A6.8 6.8 0 0 1 18.6 10.2L21.1 10.6A9.2 9.2 0 0 1 21.1 13.4L18.6 13.8A6.8 6.8 0 0 1 17.9 15.4L19.4 17.4A9.2 9.2 0 0 1 17.4 19.4L15.4 17.9A6.8 6.8 0 0 1 13.8 18.6L13.4 21.1A9.2 9.2 0 0 1 10.6 21.1L10.2 18.6A6.8 6.8 0 0 1 8.6 17.9L6.6 19.4A9.2 9.2 0 0 1 4.6 17.4L6.1 15.4A6.8 6.8 0 0 1 5.4 13.8L2.9 13.4A9.2 9.2 0 0 1 2.9 10.6L5.4 10.2A6.8 6.8 0 0 1 6.1 8.6L4.6 6.6A9.2 9.2 0 0 1 6.6 4.6L8.6 6.1A6.8 6.8 0 0 1 10.2 5.4z' }], ['circle', { cx: 12, cy: 12, r: 2.9 }]])]);
     bar.appendChild(RF.gear);
+    /* The face of whoever is watching leads to the others. */
+    RF.meLink = RF.link('a.me', '/profiles', { 'aria-label': 'Change profile' }, []);
+    bar.appendChild(RF.meLink);
     RF.dockTabs = tabs.map(function (tab) {
       return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
     });
-    RF.glass.start(bar, [bar.firstChild, RF.searchForm, RF.gear], RF.tabBar);
+  }
+  /* The page that asks who is watching hides both bars, so it need not wait for the glass. */
+  if (!RF.glazed && route.name !== 'profiles') {
+    RF.glazed = true;
+    RF.glass.start(bar, [bar.firstChild, RF.backButton, RF.searchForm, RF.gear], RF.tabBar);
   }
   /* On the watch page it would cover the playback buttons; the logo leads home from there. */
   RF.tabBar.className = route.name === 'watch' ? 'dock hidden' : 'dock';
@@ -1026,6 +1067,12 @@ RF.nav = function (route) {
     RF.dockTabs[i].className = tabs[i][2] === route.name ? 'tab on' : 'tab';
     if (tabs[i][2] === route.name) { RF.dockTabs[i].setAttribute('aria-current', 'page'); on = RF.dockTabs[i]; } else { RF.dockTabs[i].removeAttribute('aria-current'); }
   }
+  RF.meLink.className = RF.me ? 'me' : 'me hidden';
+  if (RF.me && RF.meLink.getAttribute('data-face') !== RF.me.avatar) {
+    RF.meLink.setAttribute('data-face', RF.me.avatar);
+    RF.clear(RF.meLink).appendChild(RF.face(RF.me.avatar));
+  }
+  if (RF.me) { RF.meLink.setAttribute('title', RF.me.name); }
   RF.glass.select(on);
   RF.gear.className = route.name === 'settings' ? 'gear on' : 'gear';
   if (route.name !== 'search' && document.activeElement !== RF.searchBox) { RF.searchBox.value = ''; }
@@ -1086,13 +1133,15 @@ RF.facts = function (c, first) {
 
 /* `rank` puts a large number beside the cover. */
 RF.card = function (c, showSource, rank) {
-  var art = RF.picture(c.poster, c.title), facts = [RF.typeName(c.media_type)];
+  var art = RF.picture(c.poster, c.title), facts = c.fit ? [RF.el('em.fit', null, c.fit + '% match')] : [RF.typeName(c.media_type)];
   if (c.year) { facts.push(c.year); }
   if (showSource && c.source_name) { facts.push(c.source_name); }
+  /* Text and elements with a dot between them. */
+  facts = facts.reduce(function (list, f) { return list.length ? list.concat(' · ', f) : [f]; }, []);
   if (c.badge) { art.appendChild(RF.el('span.badge', null, c.badge)); }
   if (c.rating) { art.appendChild(RF.star(c.rating, 'span.score')); }
   return RF.link('a.card' + (rank ? '.rank' : '') + (rank > 9 ? '.two' : ''), RF.watchPath(c.source_id, c.id), { title: c.title }, [
-    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts.join(' · '))
+    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts)
   ]);
 };
 
@@ -1190,7 +1239,47 @@ RF.pull = function (row) {
   }, false);
 };
 RF.pageMoved = 0;
-window.addEventListener('scroll', function () { RF.pageMoved = new Date().getTime(); }, false);
+window.addEventListener('scroll', function () {
+  var moved = window.pageYOffset > 24;
+  RF.pageMoved = new Date().getTime();
+  /* On a phone the page then dissolves under the bar on top. */
+  if (moved !== document.body.hasAttribute('data-moved')) {
+    if (moved) { document.body.setAttribute('data-moved', ''); } else { document.body.removeAttribute('data-moved'); }
+  }
+}, false);
+
+/* Tells when a finger wipes sideways over `node`: turn(1) for the next, turn(-1) for the one before. Until then the
+   node follows the finger a little. */
+RF.wipe = function (node, turn) {
+  var x, y, by, sideways;
+  function rest() {
+    node.style.webkitTransition = node.style.transition = '';
+    node.style.webkitTransform = node.style.transform = '';
+  }
+  node.addEventListener('touchstart', function (e) {
+    x = e.touches[0].clientX;
+    y = e.touches[0].clientY;
+    by = 0;
+    sideways = e.touches.length > 1 ? false : null;
+  }, false);
+  node.addEventListener('touchmove', function (e) {
+    var down = e.touches[0].clientY - y;
+    by = e.touches[0].clientX - x;
+    if (sideways === null && Math.abs(by) + Math.abs(down) > 8) { sideways = Math.abs(by) > Math.abs(down); }
+    if (!sideways) { return; }
+    e.preventDefault();
+    node.style.webkitTransition = node.style.transition = 'none';
+    node.style.webkitTransform = node.style.transform = 'translateX(' + Math.round(by * 0.45) + 'px)';
+  }, false);
+  node.addEventListener('touchend', function () {
+    if (sideways) {
+      rest();
+      if (Math.abs(by) > 36) { turn(by < 0 ? 1 : -1); }
+    }
+    sideways = false;
+  }, false);
+  node.addEventListener('touchcancel', rest, false);
+};
 
 RF.ROW = 20;
 
@@ -1283,6 +1372,285 @@ RF.select = function (label, options, value, change) {
   return select;
 };
 
+/* 12-profiles.js */
+/* Who is watching: a face for everybody in the house, the page to choose one, and the page to change them. */
+
+/* The faces. Each is a colour and a drawing of 100 by 100 points: circles, ellipses and paths, filled or (with `w`) drawn as
+   a line. `K` is the dark of eyes and mouths. */
+RF.faces = (function () {
+  var K = '#1a1c2e', W = '#ffffff';
+  function c(x, y, r, f) { return ['circle', { cx: x, cy: y, r: r, fill: f || W }]; }
+  function e(x, y, rx, ry, f) { return ['ellipse', { cx: x, cy: y, rx: rx, ry: ry, fill: f || W }]; }
+  function p(d, f) { return ['path', { d: d, fill: f || W }]; }
+  function l(d, w, f) { return ['path', { d: d, fill: 'none', stroke: f || K, 'stroke-width': w || 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }]; }
+  function eyes(x1, x2, y, r) { return [c(x1, y, r || 4.2, K), c(x2, y, r || 4.2, K), c(x1 + 1.4, y - 1.5, 1.3), c(x2 + 1.4, y - 1.5, 1.3)]; }
+  function cheeks(x1, x2, y, f) { return [e(x1, y, 4.5, 3, f), e(x2, y, 4.5, 3, f)]; }
+  function smile(x, y, w) { return l('M' + (x - w) + ' ' + y + 'q' + w + ' ' + w * 1.1 + ' ' + 2 * w + ' 0'); }
+  return {
+    star: ['#3d6bff', '#16307a', [p('M50 13c3 0 5 2 6.5 5.5l6 13.5c1 2.4 3 3.8 5.6 4.1l14.7 1.8c7 .9 9.2 7.5 4.1 12.2L76.1 60.2c-1.9 1.8-2.6 4-2.1 6.6l3 14.5c1.4 6.9-4.3 10.9-10.3 7.5L54 81.6c-2.6-1.5-5.4-1.5-8 0l-12.7 7.2c-6 3.4-11.7-.6-10.3-7.5l3-14.5c.5-2.6-.2-4.8-2.1-6.6L13.1 50.1C8 45.4 10.2 38.8 17.2 37.9l14.7-1.8c2.6-.3 4.6-1.7 5.6-4.1l6-13.5C45 15 47 13 50 13z')].concat(eyes(41, 59, 52), cheeks(34.5, 65.5, 60, '#ffc9d6'), [smile(50, 59, 5.5)])],
+    moon: ['#7a5cff', '#2a1c66', [p('M66 16a38 38 0 1 0 17 53A31 31 0 0 1 66 16z', '#ffe9a8'), l('M36 48q4 3.5 8 0'), l('M53 56q4 3.5 7 1'), l('M40 63q4 4.5 9 3'), c(76, 30, 2.6), c(86, 45, 1.8), c(70, 44, 1.6)]],
+    planet: ['#ff6b9a', '#6b1746', [e(50, 53, 43, 11, '#ffd1de'), c(50, 50, 27, '#ff9fbd'), p('M24 43q26 12 52 0a27 27 0 0 0-3.5-7q-22 9-45 0a27 27 0 0 0-3.5 7z', '#ffb9cf'), l('M8.5 56Q22 67.5 50 67.5T91.5 56', 5, '#ffd1de')].concat(eyes(42, 58, 49), [smile(50, 55, 4.5)])],
+    sun: ['#ffb53d', '#b14a12', [l('M50 10v9M50 81v9M10 50h9M81 50h9M21.7 21.7l6.4 6.4M71.9 71.9l6.4 6.4M21.7 78.3l6.4-6.4M71.9 28.1l6.4-6.4', 6, '#fff3c4'), c(50, 50, 24, '#fff3c4')].concat(eyes(42, 58, 48), cheeks(36, 64, 55, '#ffc08a'), [smile(50, 54, 5.5)])],
+    cloud: ['#4cc3e8', '#125a80', [p('M29 72a17 17 0 0 1-2.5-33.8A24 24 0 0 1 72 35.5 18.5 18.5 0 0 1 72 72z'), p('M36 78l-3 8M50 78l-3 8M64 78l-3 8', 'none'), l('M37 79l-2.5 7M51 79l-2.5 7M65 79l-2.5 7', 4, '#d8f4ff')].concat(eyes(41, 58, 53), cheeks(34, 65, 60, '#ffc9d6'), [smile(49.5, 58, 5)])],
+    ghost: ['#5a6bd8', '#1c2360', [p('M50 15c-17 0-28 12-28 29v37c0 5 5 6 8 2.5 3-3.5 7-3.5 10 0s7 3.5 10 0 7-3.5 10 0 7 3.5 10 0c3 3.5 8 2.5 8-2.5V44c0-17-11-29-28-29z'), e(41, 45, 4.6, 6.2, K), e(59, 45, 4.6, 6.2, K), c(42.5, 42.5, 1.6), c(60.5, 42.5, 1.6), e(50, 60, 5, 6.5, K)].concat(cheeks(32.5, 67.5, 55, '#ffc9d6'))],
+    robot: ['#35c9a3', '#0d5a52', [l('M50 14v11', 4, W), c(50, 13, 4.5, '#ffe36b'), ['rect', { x: 20, y: 26, width: 60, height: 48, rx: 15, fill: W }], ['rect', { x: 27, y: 35, width: 46, height: 24, rx: 12, fill: K }], c(39, 47, 4.6, '#7df5d2'), c(61, 47, 4.6, '#7df5d2'), l('M42 67h16', 4, '#a9bfc0'), ['rect', { x: 11, y: 41, width: 6, height: 17, rx: 3, fill: '#d9fff4' }], ['rect', { x: 83, y: 41, width: 6, height: 17, rx: 3, fill: '#d9fff4' }], p('M37 78h26l5 9H32z', '#d9fff4')]],
+    cat: ['#ff8066', '#7a2030', [p('M22 40l1-21c.2-4 3.5-5 6.5-2.5L43 27.5a40 40 0 0 1 14 0l13.5-11c3-2.5 6.3-1.5 6.5 2.5l1 21c2 4 3 8 3 12.5C81 70 67 82 50 82S19 70 19 52.5c0-4.5 1-8.5 3-12.5z', '#fff1e6'), p('M27.5 32l.6-8.5 7.4 5.5zM72.5 32l-.6-8.5-7.4 5.5z', '#ffb3a3')].concat(eyes(38, 62, 50), [p('M47 58.5h6L50 62z', '#ff7f7f'), l('M50 62q-3.5 5.5-8 2.5M50 62q3.5 5.5 8 2.5', 2.6), l('M25 57l-10-2M25 62.5l-9.5 2M75 57l10-2M75 62.5l9.5 2', 2, '#ffd9cc')])],
+    owl: ['#a07cff', '#3d2173', [p('M25 22c6 1.5 11 4 14.5 7h21c3.5-3 8.5-5.5 14.5-7 2.5-.6 4 1.5 3.3 4L76 35c3 5 5 11.5 5 18.5C81 72 67.5 85 50 85S19 72 19 53.5C19 46.5 21 40 24 35l-2.3-9c-.7-2.5.8-4.6 3.3-4z', '#d9c8ff'), c(37.5, 48, 13.5), c(62.5, 48, 13.5), c(38.5, 48, 6.5, K), c(61.5, 48, 6.5, K), c(41, 45.5, 2), c(64, 45.5, 2), p('M45.5 57h9L50 65z', '#ffc46b'), l('M39 73q3.5 3.5 7 0M54 73q3.5 3.5 7 0', 2.8, '#a68ae0')]],
+    popcorn: ['#ff5a6e', '#6e1024', [c(36, 32, 9.5, '#fff6d8'), c(50, 25, 11, '#fff6d8'), c(64, 32, 9.5, '#fff6d8'), c(43, 36, 9, '#fffdf2'), c(57, 36, 9, '#fffdf2'), p('M26 40h48l-6.5 42c-.4 2.6-2 4-4.5 4H37c-2.5 0-4.1-1.4-4.5-4z'), p('M34 40h8l2 46h-6.5c-1.5 0-2.7-1-3-2.5zM58 40h8l-.5 43.5c-.3 1.5-1.5 2.5-3 2.5H56z', '#ff8a98')].concat(eyes(43, 57, 58), [smile(50, 64, 5)])],
+    alien: ['#7bd651', '#1f5a2c', [p('M50 14c-19 0-31 13-31 29 0 20 17 42 31 42s31-22 31-42c0-16-12-29-31-29z', '#dcffc9'), p('M27 42c7-1 15 4 18 13-9 2-18-3-18-13zM73 42c-7-1-15 4-18 13 9 2 18-3 18-13z', K), c(33, 46, 1.8), c(67, 46, 1.8), smile(50, 69, 4.5)]],
+    ninja: ['#5f7088', '#161c2b', [c(50, 50, 33, '#2b3248'), p('M20 41h60a33 33 0 0 1 0 16H20a33 33 0 0 1 0-16z', '#ffe3c9'), p('M79 32l14-7-3 10 6 7-15 1z', '#ff5a6e'), p('M18.5 32.5a36 36 0 0 0-1.8 7.5h66.6a36 36 0 0 0-1.8-7.5z', '#ff5a6e'), l('M35 44.5l8 2M65 44.5l-8 2', 3), c(40, 51, 3.8, K), c(60, 51, 3.8, K)]]
+  };
+}());
+
+/* The picture of a profile, as large as the box around it. */
+RF.face = function (name) {
+  var f = RF.faces[name] || RF.faces.star, svg, parts, id;
+  RF.faceId = (RF.faceId || 0) + 1;
+  id = 'face' + RF.faceId;
+  svg = RF.draw('0 0 100 100', 'face', [['linearGradient', { id: id, x1: 0, y1: 0, x2: 1, y2: 1 }], ['rect', { width: 100, height: 100, fill: 'url(#' + id + ')' }]].concat(f[2]));
+  parts = [[0, f[0]], [1, f[1]]];
+  parts.forEach(function (s) {
+    var stop = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    stop.setAttribute('offset', s[0]);
+    stop.setAttribute('stop-color', s[1]);
+    svg.firstChild.appendChild(stop);
+  });
+  return svg;
+};
+
+RF.people = [];
+RF.me = null;
+
+RF.loadPeople = function (done) {
+  RF.get('/api/profiles', null, function (error, data) {
+    if (!error) {
+      RF.people = data.profiles;
+      RF.me = data.profiles.filter(function (p) { return p.id === data.current; })[0] || data.profiles[0] || null;
+    }
+    done(error);
+  });
+};
+
+/* The server reads the chosen profile from this cookie. Which one was chosen for this visit is kept apart: like at the
+   door of a cinema, everybody is asked once each time. */
+RF.enter = function (profile, path) {
+  document.cookie = 'rf-profile=' + profile.id + '; path=/; max-age=31536000; SameSite=Lax';
+  try { sessionStorage.setItem('rf-entered', '1'); } catch (e) { RF.entered = true; }
+  RF.me = profile;
+  RF.go(/^\/(?!\/)/.test(path || '') ? path : '/', true);
+};
+
+RF.hasEntered = function () {
+  try { return RF.entered || sessionStorage.getItem('rf-entered') === '1'; } catch (e) { return !!RF.entered; }
+};
+
+/* Before the first page of a visit: is there anyone to choose from? */
+RF.askWho = function () { return RF.people.length > 1 && !RF.hasEntered(); };
+
+/* /profiles, /profiles/manage, /profiles/new and /profiles/3 */
+RF.pages.profiles = function (root, route) {
+  var part = route.parts[1] || '', managing = part === 'manage', stage = RF.el('div.door');
+  root.appendChild(stage);
+
+  function choose() {
+    var row = RF.el('div.people');
+    stage.appendChild(RF.el('i.star'));
+    stage.appendChild(RF.el('h1', null, managing ? 'Manage profiles' : 'Who’s watching?'));
+    RF.people.forEach(function (p, i) {
+      var tile = RF.el('button.person' + (RF.me && p.id === RF.me.id ? '.on' : ''), { type: 'button', style: '-webkit-animation-delay:' + i * 50 + 'ms;animation-delay:' + i * 50 + 'ms' }, [
+        RF.el('span.pic', null, [RF.face(p.avatar), managing ? RF.el('i.pen', null, RF.icon('pen')) : null]), RF.el('b', null, p.name)
+      ]);
+      tile.onclick = function () {
+        if (managing) { RF.go('/profiles/' + p.id); return; }
+        tile.className += ' chosen';
+        setTimeout(function () { RF.enter(p, route.params.to); }, 240);
+      };
+      row.appendChild(tile);
+    });
+    if (RF.people.length < 12) {
+      row.appendChild(RF.link('a.person.new', '/profiles/new', {}, [RF.el('span.pic', null, RF.icon('plus')), RF.el('b', null, 'Add profile')]));
+    }
+    stage.appendChild(row);
+    stage.appendChild(managing ? RF.el('button.btn.main', { type: 'button', onclick: function () { RF.go('/profiles', true); } }, 'Done') : RF.link('a.btn', '/profiles/manage', {}, [RF.icon('pen'), 'Manage profiles']));
+  }
+
+  function edit(old) {
+    var name = RF.el('input.input', { type: 'text', maxlength: '24', value: old ? old.name : '', placeholder: 'Name', autocomplete: 'off' });
+    var names = Object.keys(RF.faces), used = RF.people.map(function (p) { return p.avatar; }), big = RF.el('span.pic'), row = RF.el('div.faces'), save;
+    /* A new profile starts with a face nobody has yet. */
+    var avatar = old ? old.avatar : names.filter(function (n) { return used.indexOf(n) < 0; })[0] || names[0];
+    function draw() {
+      RF.clear(big).appendChild(RF.face(avatar));
+      RF.clear(row);
+      names.forEach(function (n) {
+        row.appendChild(RF.el('button.pic' + (n === avatar ? '.on' : ''), { type: 'button', 'aria-label': n, 'aria-pressed': n === avatar ? 'true' : 'false', onclick: function () { avatar = n; draw(); } }, RF.face(n)));
+      });
+    }
+    function done(error) {
+      if (error) { RF.toast(error.message); return; }
+      RF.loadPeople(function () { RF.go(RF.people.length > 1 ? '/profiles/manage' : '/', true); });
+    }
+    save = RF.el('button.btn.main', { type: 'submit' }, 'Save');
+    stage.className = 'door edit';
+    stage.appendChild(RF.el('h1', null, old ? 'Edit profile' : 'New profile'));
+    stage.appendChild(RF.el('form', { onsubmit: function (e) {
+      e.preventDefault();
+      if (!name.value.replace(/\s/g, '')) { name.focus(); return; }
+      RF.request(old ? 'PUT' : 'POST', '/api/profiles' + (old ? '/' + old.id : ''), { name: name.value, avatar: avatar }, done);
+    } }, [
+      RF.el('div.portrait', null, [big, name]), row,
+      RF.el('div.btns', null, [save, RF.el('button.btn', { type: 'button', onclick: RF.back }, 'Cancel'), old && RF.people.length > 1 ? RF.confirmButton('Delete profile', 'Tap again: list and progress go too', function () {
+        RF.request('DELETE', '/api/profiles/' + old.id, null, done);
+      }) : null])
+    ]));
+    draw();
+    if (!old) { name.focus(); }
+  }
+
+  RF.loadPeople(RF.live(function (error) {
+    var id = parseInt(part, 10);
+    if (error) { stage.appendChild(RF.failure(error, function () { RF.render(); })); return; }
+    if (part === 'new') { edit(null); } else if (id) { edit(RF.people.filter(function (p) { return p.id === id; })[0] || RF.people[0]); } else { choose(); }
+  }));
+};
+
+/* 15-menu.js */
+/* The filters: a row of pills, each of which opens a list of choices. */
+
+/* Opens `content` below `anchor`, or on a phone as a sheet that comes up from the bottom edge. One menu at a time. */
+RF.openMenu = function (anchor, name, content, closed) {
+  var sheet = window.innerWidth <= 600, place = anchor.getBoundingClientRect();
+  var box = RF.el('div.menu' + (sheet ? '.sheet' : ''), { role: 'dialog', 'aria-label': name }, content);
+  var shade = sheet ? RF.el('div.shade') : null;
+  /* A tap beside the menu only closes it. Whatever lies there must not open with the same tap, except another filter. */
+  function outside(e) {
+    if (box.contains(e.target) || anchor.contains(e.target)) { return; }
+    close();
+    if (!anchor.parentNode || !anchor.parentNode.contains(e.target)) {
+      document.addEventListener('click', swallow, true);
+      setTimeout(function () { document.removeEventListener('click', swallow, true); }, 500);
+    }
+  }
+  function swallow(e) {
+    document.removeEventListener('click', swallow, true);
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  function key(e) {
+    if (e.keyCode === 27) { close(); anchor.focus(); }
+  }
+  function close() {
+    if (RF.closeMenu !== close) { return; }
+    RF.closeMenu = null;
+    document.removeEventListener('mousedown', outside, true);
+    document.removeEventListener('touchstart', outside, true);
+    document.removeEventListener('keydown', key, false);
+    anchor.setAttribute('aria-expanded', 'false');
+    document.body.removeChild(box);
+    if (shade) { document.body.removeChild(shade); }
+    if (closed) { closed(); }
+  }
+  if (RF.closeMenu) { RF.closeMenu(); }
+  if (shade) {
+    /* The page behind must stay where it is while a finger is on the shade. */
+    shade.addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+    shade.onclick = close;
+    document.body.appendChild(shade);
+  }
+  document.body.appendChild(box);
+  if (!sheet) {
+    box.style.top = Math.round(place.bottom + window.pageYOffset + 8) + 'px';
+    box.style.left = Math.round(Math.max(16, Math.min(place.left, document.documentElement.clientWidth - box.offsetWidth - 16))) + 'px';
+  }
+  RF.closeMenu = close;
+  if (!sheet) {
+    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('touchstart', outside, true);
+  }
+  document.addEventListener('keydown', key, false);
+  anchor.setAttribute('aria-expanded', 'true');
+  return box;
+};
+
+/* One filter.
+   o.name      what is chosen here, for example "Genre"
+   o.value     the choice, or several separated by commas
+   o.many      several may be chosen, and all of them have to fit
+   o.cloud     short choices side by side instead of one below the other
+   o.icon      a small picture in front of the name
+   o.plain     never looks switched on (the order of a list is no filter)
+   o.choices() [[value, label, count], ...]; a count of 0 is not shown
+   o.found()   what the button of a sheet says
+   o.change(value) */
+RF.drop = function (o) {
+  var pill = RF.el('button.pill.drop', { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }), list = null, done = null;
+  function chosen() { return o.value ? String(o.value).split(',') : []; }
+  function name(value) {
+    var all = o.choices(), i;
+    for (i = 0; i < all.length; i++) { if (all[i][0] === value) { return all[i][1]; } }
+    return value;
+  }
+  function draw() {
+    var on = chosen();
+    pill.className = 'pill drop' + (on.length && !o.plain ? ' on' : '');
+    RF.clear(pill);
+    if (o.icon) { pill.appendChild(RF.icon(o.icon)); }
+    pill.appendChild(RF.el('span', null, on.length ? name(on[0]) + (on.length > 1 ? ' +' + (on.length - 1) : '') : o.name));
+    pill.appendChild(RF.icon('down'));
+  }
+  function set(value) {
+    o.value = value;
+    draw();
+    o.change(value);
+  }
+  function pick(value) {
+    var on = chosen(), at = on.indexOf(value);
+    if (!o.many) {
+      RF.closeMenu();
+      set(at < 0 || o.plain ? value : '');
+      return;
+    }
+    if (at < 0) { on.push(value); } else { on.splice(at, 1); }
+    set(on.join(','));
+    fill();
+  }
+  function fill() {
+    var on = chosen();
+    RF.clear(list);
+    o.choices().forEach(function (c) {
+      var is = on.indexOf(c[0]) >= 0;
+      list.appendChild(RF.el('button' + (o.cloud ? '.pill' : '.choice') + (is ? '.on' : ''), { type: 'button', 'aria-pressed': is ? 'true' : 'false', onclick: function () { pick(c[0]); } }, [
+        c[1], c[2] ? RF.el('small', null, c[2]) : null, is && !o.cloud ? RF.icon('check') : null
+      ]));
+    });
+  }
+  function open() {
+    var first;
+    if (pill.getAttribute('aria-expanded') === 'true') { RF.closeMenu(); return; }
+    list = RF.el('div' + (o.cloud ? '.cloud' : '.choices'));
+    done = RF.el('button.btn.main', { type: 'button', onclick: function () { RF.closeMenu(); } }, o.found ? o.found() : 'Done');
+    RF.openMenu(pill, o.name, [
+      RF.el('div.menu-head', null, [RF.el('b', null, o.name), chosen().length && !o.plain ? RF.el('button', { type: 'button', onclick: function () { RF.closeMenu(); set(''); } }, 'Clear') : null]),
+      list, o.many ? RF.el('div.menu-foot', null, done) : null
+    ], function () { list = done = null; });
+    fill();
+    first = list.querySelector('.on') || list.firstChild;
+    if (first && document.documentElement.className === 'keys') { first.focus(); }
+  }
+  pill.onclick = open;
+  draw();
+  return {
+    node: pill,
+    /* The choices or the number of titles have changed. */
+    refresh: function () {
+      draw();
+      if (list) { fill(); }
+      if (done && o.found) { RF.clear(done).appendChild(document.createTextNode(o.found())); }
+    },
+    set: function (value) { o.value = value; draw(); }
+  };
+};
+
 /* 20-browse.js */
 /* Home, catalog grids, search and My List. */
 
@@ -1306,7 +1674,8 @@ RF.hero = function (cards) {
     RF.clear(text).appendChild(words);
     for (k = 0; k < cards.length; k++) {
       place = (k - at + cards.length) % cards.length;
-      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away');
+      /* On a phone the previous title looks in from the left, on larger screens it is out of sight. */
+      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away') + (place > 1 && place === cards.length - 1 ? ' prev' : '');
       if (marks.childNodes[k]) { marks.childNodes[k].className = k === at ? 'mark on' : 'mark'; }
     }
   }
@@ -1337,6 +1706,7 @@ RF.hero = function (cards) {
     deck.appendChild(cover(cards[i], i));
     if (cards.length > 1) { marks.appendChild(mark(i)); }
   }
+  if (cards.length > 1) { RF.wipe(deck, function (way) { show((at + way + cards.length) % cards.length); auto(); }); }
   show(0);
   auto();
   box.stop = function () { clearInterval(timer); };
@@ -1359,6 +1729,22 @@ RF.shelfSource = function (items) {
   return items.length ? items[0].source_id : '';
 };
 
+/* Shown while there is nothing to watch yet: the three ways to go on. */
+RF.welcome = function () {
+  var here = RF.machine() === 'phone' ? 'this phone' : 'this PC', url = RF.settings && RF.settings.lan_url;
+  function way(path, icon, title, text) {
+    return RF.link('a.way', path, {}, [RF.el('i', null, RF.icon(icon)), RF.el('b', null, title), RF.el('span', null, text), RF.icon('right')]);
+  }
+  return RF.el('div.welcome', null, [
+    RF.el('i.star'),
+    RF.el('h1', null, 'Welcome to Rustflix'),
+    RF.el('p', null, 'Your own streaming home. Add something to watch, then open it on any screen in the house.'),
+    way('/settings/folders', 'folder', 'Add your videos', 'Choose a folder on ' + here + '.'),
+    way('/settings/connections', 'globe', 'Connect a source', 'A website, an add-on, a playlist or an API you may use.'),
+    way('/settings/devices', 'screens', 'Watch on another screen', url ? 'Open ' + url.replace('http://', '') + ' there, or scan a code.' : 'Get the address for your other devices.')
+  ]);
+};
+
 RF.listed = {};
 
 RF.loadListed = function (done) {
@@ -1377,16 +1763,12 @@ RF.pages.home = function (root) {
     return function (c, i) { return RF.card(c, mixed, ranked && i < 10 ? i + 1 : 0); };
   }
   function draw(home) {
-    var i, shelf, items, mixed, ranked, counted = false, note = [];
+    var i, shelf, items, mixed, ranked, similar = null, counted = false, note = [];
     if (hero) { hero.stop(); hero = null; }
     RF.clear(root);
     root.className = home.hero.length ? 'page full' : 'page';
     if (home.empty) {
-      root.appendChild(RF.el('div.welcome', null, [
-        RF.el('h1', null, 'No media connections yet'),
-        RF.el('p', null, 'Open Settings → Connections to add a local folder or connect a web source.'),
-        RF.link('a.btn.main', '/settings/connections', {}, 'Open Settings')
-      ]));
+      root.appendChild(RF.welcome());
       return;
     }
     if (home.hero.length) {
@@ -1401,7 +1783,15 @@ RF.pages.home = function (root) {
       });
       root.appendChild(shelf);
     }
+    if (home.suggestions && home.suggestions.items.length > 3) {
+      root.appendChild(RF.shelf('Suggested for you', home.suggestions.items, maker(false, false)));
+    }
+    if (home.suggestions && home.suggestions.similar.length) {
+      /* Further down, so that it does not look like the same row twice. */
+      similar = RF.shelf('Because you watched ' + home.suggestions.because, home.suggestions.similar, maker(false, false));
+    }
     for (i = 0; i < home.shelves.length; i++) {
+      if (i === 2 && similar) { root.appendChild(similar); similar = null; }
       items = home.shelves[i].items;
       mixed = RF.shelfSource(items) === '';
       /* Numbers only where the site itself lists by popularity, and only once per page. */
@@ -1409,6 +1799,7 @@ RF.pages.home = function (root) {
       counted = counted || ranked;
       root.appendChild(RF.shelf(home.shelves[i].title, items, maker(mixed, ranked), RF.shelfPath(items)));
     }
+    if (similar) { root.appendChild(similar); }
     for (i = 0; i < home.errors.length; i++) { note.push(home.errors[i].source + ': ' + home.errors[i].message); }
     if (home.pending.length) { root.appendChild(RF.loading('Waiting for ' + home.pending.join(', '))); }
     if (note.length) { root.appendChild(RF.el('div.wrap', null, RF.el('div.note', null, note.join('  '))));}
@@ -1441,54 +1832,216 @@ RF.pages.home = function (root) {
   RF.loadListed(load);
 };
 
+/* What can be chosen that is the same for every kind of title. The server adds what it has found: [value, label, count]. */
+RF.ranges = [['1-12', '1 to 12 episodes'], ['13-26', '13 to 26 episodes'], ['27-52', '27 to 52 episodes'], ['53-100', '53 to 100 episodes'], ['101-', 'More than 100 episodes']];
+RF.points = [['9', '9 and up'], ['8', '8 and up'], ['7', '7 and up'], ['6', '6 and up'], ['5', '5 and up']];
+RF.orders = [['', 'Default order'], ['rating', 'Best rated'], ['year', 'Newest first'], ['title', 'Title A to Z'], ['new', 'Just added']];
+
+/* Keeps the cards that stay, so nothing flickers while more are being found. */
+RF.arrange = function (grid, items, showSource) {
+  var have = {}, node, i, key, card;
+  for (node = grid.firstChild; node; node = node.nextSibling) { have[node.rfKey] = node; }
+  for (i = 0; i < items.length; i++) {
+    key = items[i].source_id + '|' + items[i].id;
+    card = have[key] || RF.card(items[i], showSource);
+    card.rfKey = key;
+    if (grid.childNodes[i] !== card) { grid.insertBefore(card, grid.childNodes[i] || null); }
+  }
+  while (grid.childNodes.length > items.length) { grid.removeChild(grid.lastChild); }
+};
+
+/* Movies, TV Shows and Anime. Without a wish this is the list of the sources themselves, page by page. With one it is
+   what Rustflix knows about their titles, and that keeps growing while the page is open. */
 RF.catalogPage = function (type, title) {
   return function (root, route) {
-    var p = route.params;
-    var page = parseInt(p.page, 10) || 1;
-    var wrap = RF.el('div.wrap'), body = RF.el('div'), genreBox = RF.el('div'), sourceBox = RF.el('div');
-    function open(changes) {
-      var next = { source: p.source, genre: p.genre, sort: p.sort, page: '' }, key;
-      for (key in changes) { if (Object.prototype.hasOwnProperty.call(changes, key)) { next[key] = changes[key]; } }
-      RF.go('/' + route.name + RF.query(next));
+    var wish = {}, drops = [], choices = null, sources = [], siteGenres = [], found = null, timer = null, tries = 0, turn = 0;
+    var keys = ['q', 'genre', 'season', 'year', 'format', 'status', 'language', 'rating', 'episodes', 'source', 'hide', 'sort'];
+    var head = RF.el('div.head', null, RF.el('h1.title', null, title));
+    var bar = RF.el('div.filters', { role: 'group', 'aria-label': 'Filters' }), line = RF.el('div.found', { role: 'status' }), body = RF.el('div');
+    var word = RF.el('input.input', { type: 'search', placeholder: 'Find in ' + title, 'aria-label': 'Find in ' + title, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+    var many = { movie: ['movie', 'movies'], tv: ['series', 'series'], anime: ['anime', 'anime'] }[type];
+    keys.forEach(function (k) { wish[k] = route.params[k] || ''; });
+    wish.page = parseInt(route.params.page, 10) || 1;
+
+    /* The source alone is no wish: its own list shows everything it has. */
+    function wished() { return keys.some(function (k) { return k !== 'source' && wish[k]; }); }
+    function filtered() { return keys.some(function (k) { return k !== 'sort' && wish[k]; }); }
+    function count() { return found ? found.total + ' ' + many[found.total === 1 ? 0 : 1] : ''; }
+
+    function clear() {
+      keys.forEach(function (k) { wish[k] = ''; });
+      word.value = '';
+      drops.forEach(function (d) { d.set(''); });
+      apply();
     }
-    wrap.appendChild(RF.el('h1.title', null, title));
-    wrap.appendChild(RF.el('div.filters', null, [
-      sourceBox, genreBox,
-      RF.el('div', null, RF.select('Sort', [['', 'Default order'], ['title', 'Title A–Z'], ['year', 'Newest year']], p.sort || '', function (v) { open({ sort: v }); }))
-    ]));
-    wrap.appendChild(body);
-    root.appendChild(wrap);
-    RF.get('/api/sources', null, RF.live(function (error, sources) {
-      var options = [['', 'All sources']], i;
-      for (i = 0; !error && i < sources.length; i++) { options.push([sources[i].id, sources[i].name]); }
-      sourceBox.appendChild(RF.select('Source', options, p.source || '', function (v) { open({ source: v, genre: '' }); }));
-    }));
-    var load = function () {
-      RF.clear(body).appendChild(RF.ghost('grid'));
-      RF.get('/api/catalog', { type: type, source: p.source, genre: p.genre, sort: p.sort, page: page }, RF.live(function (error, data) {
-        var genres = [['', 'All genres']], i;
+    function apply() {
+      wish.page = 1;
+      remember();
+      load();
+    }
+    /* The address keeps the wishes for Back and for bookmarks, but one step back leaves the page. */
+    function remember() {
+      var all = {};
+      keys.forEach(function (k) { all[k] = wish[k]; });
+      all.page = wish.page > 1 ? wish.page : '';
+      history.replaceState(history.state, '', '/' + route.name + RF.query(all));
+    }
+    function add(key, name, list, extra, place) {
+      var o = extra || {}, d;
+      o.name = name;
+      o.value = wish[key];
+      o.choices = list;
+      o.change = function (value) { wish[key] = value; apply(); };
+      if (o.many) { o.found = function () { return found && wished() ? 'Show ' + count() : 'Done'; }; }
+      d = RF.drop(o);
+      drops.push(d);
+      (place || bar).appendChild(d.node);
+    }
+    /* Always the same choices, with the number of titles where the server knows it. */
+    function counted(fixed, key) {
+      return function () {
+        var numbers = {};
+        if (choices) { choices[key].forEach(function (c) { numbers[c[0]] = c[2]; }); }
+        return fixed.map(function (f) { return [f[0], f[1], numbers[f[0]] || 0]; });
+      };
+    }
+    function genres() {
+      var list = choices ? choices.genres.slice() : [], have = {};
+      list.forEach(function (g) { have[g[0]] = true; });
+      siteGenres.forEach(function (g) { if (!have[g.toLowerCase()]) { have[g.toLowerCase()] = true; list.push([g.toLowerCase(), g, 0]); } });
+      return list;
+    }
+    function refresh() { drops.forEach(function (d) { d.refresh(); }); }
+
+    function build() {
+      word.value = wish.q;
+      word.oninput = function () {
+        clearTimeout(RF.wordTimer);
+        RF.wordTimer = setTimeout(RF.live(function () { wish.q = word.value.replace(/^\s+|\s+$/g, ''); apply(); }), 350);
+      };
+      bar.appendChild(RF.el('span.find', null, [RF.icon('search'), word]));
+      add('genre', 'Genre', genres, { many: true, cloud: true });
+      if (type === 'anime') { add('season', 'Season', counted([['winter', 'Winter'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall']], 'seasons')); }
+      add('year', 'Year', function () { return choices ? choices.years : []; }, { cloud: true });
+      if (type === 'anime') { add('format', 'Type', counted([['series', 'Series'], ['film', 'Film'], ['ova', 'OVA'], ['ona', 'ONA'], ['special', 'Special']], 'formats')); }
+      if (type !== 'movie') { add('status', 'Status', counted([['airing', 'Airing'], ['finished', 'Finished'], ['upcoming', 'Upcoming']], 'statuses')); }
+      add('language', 'Language', counted([['dub', 'Dub'], ['sub', 'Sub']], 'languages'));
+      add('rating', 'Rating', function () { return RF.points; });
+      if (type !== 'movie') { add('episodes', 'Episodes', function () { return RF.ranges; }); }
+      if (sources.length > 1) { add('source', 'Source', function () { return sources.map(function (s) { return [s.id, s.name]; }); }); }
+      add('hide', 'Hide', function () { return [['watched', 'What I have watched'], ['list', 'What is in My List']]; }, { many: true });
+      add('sort', 'Default order', function () { return RF.orders; }, { plain: true, icon: 'sort' }, head);
+    }
+
+    function say() {
+      RF.clear(line);
+      if (found && wished()) {
+        line.appendChild(RF.el('b', null, count()));
+        if (found.learning && tries < 60) {
+          line.appendChild(RF.el('i.spin.tiny'));
+          line.appendChild(RF.el('span', null, found.unread ? 'Checking ' + found.unread + ' more' : 'Looking for more'));
+        } else if (found.learning) {
+          line.appendChild(RF.el('button', { type: 'button', onclick: function () { tries = 0; ask(turn, false); } }, 'Look for more'));
+        }
+      }
+      if (filtered()) { line.appendChild(RF.el('button.reset', { type: 'button', onclick: clear }, 'Clear all')); }
+    }
+
+    /* What Rustflix knows. Asked again every few seconds while it is still reading. */
+    function ask(mine, first) {
+      var q = { type: type, pages: wish.page };
+      keys.forEach(function (k) { q[k] = wish[k]; });
+      RF.get('/api/titles', q, RF.live(function (error, data) {
+        var grid;
+        if (mine !== turn) { return; }
+        if (error) { if (first) { RF.clear(body).appendChild(RF.failure(error, load)); } return; }
+        found = data;
+        tries++;
+        grid = body.querySelector('.grid.live');
+        if (!data.items.length) {
+          RF.clear(body).appendChild(data.learning && tries < 60 ? RF.loading('Looking through your sources') : RF.el('div.empty', null, [
+            RF.el('p', { style: 'margin-bottom:16px' }, 'Nothing fits all of these wishes.'), RF.el('button.btn', { type: 'button', onclick: clear }, 'Clear all')
+          ]));
+        } else {
+          if (!grid) {
+            RF.clear(body);
+            grid = body.appendChild(RF.el('div.grid.live'));
+            body.appendChild(RF.el('div.pager', null, RF.el('button.btn', { type: 'button', onclick: function () { wish.page++; remember(); ask(turn, false); } }, 'Load more')));
+          }
+          RF.arrange(grid, data.items, !wish.source && sources.length > 1);
+          body.lastChild.style.display = data.has_more ? '' : 'none';
+        }
+        say();
+        clearTimeout(timer);
+        if (data.learning && tries < 60) {
+          timer = setTimeout(RF.live(function () { if (!document.hidden) { ask(turn, false); } else { again(); } }), 2500);
+          if (tries % 4 === 0) { learn(); }
+        } else { learn(); }
+      }));
+    }
+    /* Nobody looks at the page right now. */
+    function again() { timer = setTimeout(RF.live(function () { if (document.hidden) { again(); } else { ask(turn, false); } }), 2500); }
+
+    function learn() {
+      RF.get('/api/titles/choices', { type: type }, RF.live(function (error, data) {
+        if (!error) { choices = data; refresh(); }
+      }));
+    }
+
+    /* The list of the sources, in their own order. */
+    function list(mine) {
+      RF.get('/api/catalog', { type: type, source: wish.source, page: wish.page }, RF.live(function (error, data) {
+        if (mine !== turn) { return; }
         RF.clear(body);
         if (error) { body.appendChild(RF.failure(error, load)); return; }
-        for (i = 0; i < data.genres.length; i++) { genres.push([data.genres[i], data.genres[i]]); }
-        if (p.genre && data.genres.indexOf(p.genre) < 0) { genres.push([p.genre, p.genre]); }
-        RF.clear(genreBox);
-        if (genres.length > 1) { genreBox.appendChild(RF.select('Genre', genres, p.genre || '', function (v) { open({ genre: v }); })); }
-        for (i = 0; i < data.errors.length; i++) { body.appendChild(RF.el('div.note', null, data.errors[i].source + ': ' + data.errors[i].message)); }
+        siteGenres = data.genres;
+        data.errors.forEach(function (e) { body.appendChild(RF.el('div.note', null, e.source + ': ' + e.message)); });
         if (data.items.length) {
-          RF.grid(body, data.items, !p.source);
+          RF.grid(body, data.items, !wish.source);
         } else {
-          body.appendChild(RF.el('div.empty', null, page > 1 ? 'Nothing on this page.' : 'Nothing here yet. Your sources list no ' + title.toLowerCase() + '.'));
+          body.appendChild(RF.el('div.empty', null, wish.page > 1 ? 'Nothing on this page.' : 'Nothing here yet. Your sources list no ' + title.toLowerCase() + '.'));
         }
-        if (page > 1 || data.has_more) {
+        if (wish.page > 1 || data.has_more) {
           body.appendChild(RF.el('div.pager', null, [
-            RF.el('button.btn', { type: 'button', disabled: page <= 1, onclick: function () { open({ page: page > 2 ? page - 1 : '' }); } }, 'Prev'),
-            RF.el('span', null, 'Page ' + page),
-            RF.el('button.btn', { type: 'button', disabled: !data.has_more, onclick: function () { open({ page: page + 1 }); } }, 'Next')
+            RF.el('button.btn', { type: 'button', disabled: wish.page <= 1, onclick: function () { turnPage(-1); } }, 'Prev'),
+            RF.el('span', null, 'Page ' + wish.page),
+            RF.el('button.btn', { type: 'button', disabled: !data.has_more, onclick: function () { turnPage(1); } }, 'Next')
           ]));
         }
+        learn();
       }));
+    }
+    function turnPage(by) {
+      RF.go('/' + route.name + RF.query({ source: wish.source, page: wish.page + by > 1 ? wish.page + by : '' }));
+    }
+
+    function load() {
+      turn++;
+      tries = 0;
+      clearTimeout(timer);
+      if (wished()) {
+        if (!body.querySelector('.grid.live')) { RF.clear(body).appendChild(RF.ghost('grid')); }
+        ask(turn, true);
+      } else {
+        found = null;
+        say();
+        RF.clear(body).appendChild(RF.ghost('grid'));
+        list(turn);
+      }
+    }
+
+    root.appendChild(RF.el('div.wrap', null, [head, bar, line, body]));
+    RF.leave = function () {
+      clearTimeout(timer);
+      clearTimeout(RF.wordTimer);
+      if (RF.closeMenu) { RF.closeMenu(); }
     };
-    load();
+    RF.get('/api/sources', null, RF.live(function (error, all) {
+      sources = error ? [] : all.filter(function (s) { return s.media_types.indexOf(type) >= 0; });
+      build();
+      remember();
+      load();
+    }));
   };
 };
 
@@ -1512,10 +2065,10 @@ RF.pages['my-list'] = function (root) {
 /* Every source is asked separately, so fast ones show up without waiting for slow ones. */
 RF.pages.search = function (root, route) {
   var query = route.params.q || '';
-  var chips = RF.el('div', { style: 'margin:14px 0 8px' }), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
+  var chips = RF.el('div.chips'), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
   var results = {}, names = {}, problems = [], waiting = 0, chosen = '', running = [];
   if (document.activeElement !== RF.searchBox) { RF.searchBox.value = query; }
-  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title', null, 'Results for “' + query + '”'), chips, status, body]));
+  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title.quote', null, 'Results for “' + query + '”'), chips, status, body]));
   function chip(id, label) {
     return RF.el('button.pill' + (chosen === id ? '.on' : ''), { type: 'button', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: function () { chosen = id; draw(); } }, label);
   }
@@ -1844,7 +2397,7 @@ RF.pages.watch = function (root, route) {
     }
     if (convert) {
       tried[failed.id] = true;
-      RF.toast(why + ' Switching to iPad 4 Safe mode.');
+      RF.toast(why + ' Switching to Safe Transcode.');
       play(failed, 'safe', position());
       return;
     }
@@ -2026,11 +2579,11 @@ RF.pages.watch = function (root, route) {
         modes.push(pill('Direct Proxy (Fast)', mode === 'direct', function () { if (mode !== 'direct') { tried[stream.id] = true; play(stream, 'direct', position()); } }));
       }
       if (stream.safe_url) {
-        modes.push(pill('iPad 4 Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
+        modes.push(pill('Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
       }
       strip.appendChild(line('Playback', modes));
       if (mode === 'safe' && stream.recommended === 'safe' && stream.reason) {
-        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the PC converts it while you watch.'));
+        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the ' + RF.machine() + ' converts it while you watch.'));
       }
       if (stream.audio_tracks.length > 1 && stream.safe_url) {
         stream.audio_tracks.forEach(function (t) {
@@ -2070,7 +2623,7 @@ RF.pages.watch = function (root, route) {
     if (!s.direct_url && !s.safe_url) {
       stream = s;
       unload();
-      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. Install FFmpeg on the PC to watch it.')]);
+      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. That needs FFmpeg on the ' + RF.machine() + '.')]);
       controls();
       return;
     }
@@ -2156,7 +2709,7 @@ RF.pages.watch = function (root, route) {
     season = next.season;
     range = Math.floor(inSeason().indexOf(next) / 60);
     again = false;
-    history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
+    history.replaceState(history.state, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
     drawNow();
     drawSeasons();
     drawEpisodes();
@@ -2223,7 +2776,11 @@ RF.pages.watch = function (root, route) {
       var name = 'Episode ' + e.number, state = watched[e.id] ? 'Watched' : positions[e.id] > 5 ? 'Stopped at ' + RF.time(positions[e.id]) : '';
       grid.appendChild(RF.el('button.ep' + (e === episode ? '.on' : ''), {
         type: 'button', 'aria-label': [name, e.title, state].filter(function (x) { return !!x; }).join(', '), 'aria-current': e === episode ? 'true' : null,
-        onclick: function () { choose(e, true); window.scrollTo(0, 0); }
+        onclick: function () {
+          choose(e, true);
+          /* On a phone the video stays in view by itself. */
+          if (stage.getBoundingClientRect().top < 0) { window.scrollTo(0, 0); }
+        }
       }, RF.el('span.ep-in' + (e.thumbnail ? '.pic' : ''), null, [
         e.thumbnail ? RF.el('img', { src: e.thumbnail, alt: '', onerror: function () { this.style.visibility = 'hidden'; } }) : RF.el('span.no', null, e.number),
         RF.el('span.ep-text', null, [RF.el('b', null, e.title || name), RF.el('em', null, e.title && e.thumbnail ? name + (state ? ' · ' + state : '') : state)]),
@@ -2316,7 +2873,7 @@ RF.pages.watch = function (root, route) {
       drawEpisodes();
       controls();
       if (route.params.play) {
-        history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
+        history.replaceState(history.state, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
         loadStreams(resumeAt());
       } else {
         idle();
@@ -2334,8 +2891,128 @@ RF.pages.watch = function (root, route) {
   open();
 };
 
+/* 35-qr.js */
+/* QR codes for web addresses, so another device only has to look at the screen. Written after ISO 18004: byte mode, error
+   correction M, versions 1 to 6. That is enough for 106 characters. */
+RF.qr = function (text) {
+  /* Of each version: bytes for the content, correction bytes per block, blocks. */
+  var KINDS = [[16, 10, 1], [28, 16, 1], [44, 26, 1], [64, 18, 2], [86, 24, 2], [108, 16, 4]];
+  var version = 0, exp = [], log = [], bits = [], data = [], blocks = [], checks = [], all = [], cells = [], fixed = [], path = '';
+  var kind, size, share, value, i, j, k, x, y, at;
+
+  /* ---- arithmetic in the field of 256 elements ---- */
+  value = 1;
+  for (i = 0; i < 255; i++) {
+    exp[i] = value;
+    log[value] = i;
+    value = value * 2 ^ (value > 127 ? 285 : 0);
+  }
+  function times(a, b) { return a && b ? exp[(log[a] + log[b]) % 255] : 0; }
+
+  /* The remainder of the block divided by the generator polynomial. */
+  function correction(block, n) {
+    var gen = [1], rest = [], a, b, first;
+    for (a = 0; a < n; a++) {
+      gen.push(0);
+      for (b = gen.length - 1; b > 0; b--) { gen[b] ^= times(gen[b - 1], exp[a]); }
+      rest.push(0);
+    }
+    for (a = 0; a < block.length; a++) {
+      first = block[a] ^ rest.shift();
+      rest.push(0);
+      for (b = 0; b < n; b++) { rest[b] ^= times(gen[b + 1], first); }
+    }
+    return rest;
+  }
+
+  /* ---- content ---- */
+  function put(number, count) { while (count > 0) { count--; bits.push(number >> count & 1); } }
+  while (version < 6 && KINDS[version][0] - 2 < text.length) { version++; }
+  if (version === 6) { return null; }
+  kind = KINDS[version];
+  put(4, 4);
+  put(text.length, 8);
+  for (i = 0; i < text.length; i++) { put(text.charCodeAt(i) & 255, 8); }
+  put(0, Math.min(4, kind[0] * 8 - bits.length));
+  while (bits.length % 8) { bits.push(0); }
+  for (i = 0; i < bits.length; i += 8) {
+    value = 0;
+    for (j = 0; j < 8; j++) { value = value * 2 + bits[i + j]; }
+    data.push(value);
+  }
+  for (i = 0; data.length < kind[0]; i++) { data.push(i % 2 ? 17 : 236); }
+  share = kind[0] / kind[2];
+  for (i = 0; i < kind[2]; i++) {
+    blocks.push(data.slice(i * share, (i + 1) * share));
+    checks.push(correction(blocks[i], kind[1]));
+  }
+  for (j = 0; j < share; j++) { for (i = 0; i < blocks.length; i++) { all.push(blocks[i][j]); } }
+  for (j = 0; j < kind[1]; j++) { for (i = 0; i < checks.length; i++) { all.push(checks[i][j]); } }
+
+  /* ---- the fixed patterns ---- */
+  size = 21 + version * 4;
+  for (y = 0; y < size; y++) { cells.push([]); fixed.push([]); }
+  function set(cx, cy, dark) {
+    if (cx >= 0 && cy >= 0 && cx < size && cy < size) { cells[cy][cx] = dark ? 1 : 0; fixed[cy][cx] = true; }
+  }
+  function square(cx, cy, reach, light) {
+    var dx, dy, ring;
+    for (dy = -reach; dy <= reach; dy++) {
+      for (dx = -reach; dx <= reach; dx++) {
+        ring = Math.max(Math.abs(dx), Math.abs(dy));
+        set(cx + dx, cy + dy, light.indexOf(ring) < 0);
+      }
+    }
+  }
+  for (i = 0; i < size; i++) { set(i, 6, i % 2 === 0); set(6, i, i % 2 === 0); }
+  square(3, 3, 4, [2, 4]);
+  square(size - 4, 3, 4, [2, 4]);
+  square(3, size - 4, 4, [2, 4]);
+  if (version) { square(size - 7, size - 7, 2, [1]); }
+  /* Correction M with mask 0, protected by a code of its own. */
+  value = 0;
+  for (i = 0; i < 10; i++) { value = value << 1 ^ (value >> 9) * 0x537; }
+  value = value ^ 0x5412;
+  function format(n) { return value >> n & 1; }
+  for (i = 0; i < 6; i++) { set(8, i, format(i)); }
+  set(8, 7, format(6));
+  set(8, 8, format(7));
+  set(7, 8, format(8));
+  for (i = 9; i < 15; i++) { set(14 - i, 8, format(i)); }
+  for (i = 0; i < 8; i++) { set(size - 1 - i, 8, format(i)); }
+  for (i = 8; i < 15; i++) { set(8, size - 15 + i, format(i)); }
+  set(8, size - 8, 1);
+
+  /* ---- the content, in columns of two from the right, up and down ---- */
+  at = 0;
+  for (i = size - 1; i > 0; i -= 2) {
+    if (i === 6) { i = 5; }
+    for (j = 0; j < size; j++) {
+      for (k = 0; k < 2; k++) {
+        x = i - k;
+        y = i + 1 & 2 ? j : size - 1 - j;
+        if (fixed[y][x]) { continue; }
+        value = at < all.length * 8 ? all[at >> 3] >> 7 - (at & 7) & 1 : 0;
+        cells[y][x] = value ^ ((x + y) % 2 ? 0 : 1);
+        at++;
+      }
+    }
+  }
+
+  /* One path for all dark cells, with the light border that cameras need. */
+  for (y = 0; y < size; y++) {
+    for (x = 0; x < size; x++) {
+      if (!cells[y][x]) { continue; }
+      for (k = 1; cells[y][x + k]; k++) { /* as wide as it goes */ }
+      path += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + k + 'v1h-' + k + 'z';
+      x += k;
+    }
+  }
+  return RF.draw('0 0 ' + (size + 8) + ' ' + (size + 8), 'qr', [['path', { d: path }]]);
+};
+
 /* 40-settings.js */
-/* Settings: Connections, Local Folders, Playback & iPad 4, Diagnostics. */
+/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. Others' Connections has a file of its own. */
 
 RF.loadSettings = function (done) {
   RF.get('/api/settings', null, function (error, data) {
@@ -2350,12 +3027,18 @@ RF.loadSettings = function (done) {
 
 RF.pages.settings = function (root, route) {
   var tab = route.parts[1] || 'connections';
-  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['playback', 'Playback & iPad 4'], ['diagnostics', 'Diagnostics']];
-  var body = RF.el('div'), bar = RF.el('div.subtabs'), i;
+  var tabs = [
+    ['connections', 'Connections', 'plug'], ['others', 'Others’ Connections', 'people'], ['folders', 'Local Folders', 'folder'],
+    ['devices', 'Devices', 'screens'], ['playback', 'Playback', 'screen'], ['diagnostics', 'Diagnostics', 'pulse']
+  ];
+  var body = RF.el('div.pane'), bar = RF.el('nav.subtabs', { 'aria-label': 'Settings' }), i;
   for (i = 0; i < tabs.length; i++) {
-    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, tabs[i][1]));
+    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, [RF.icon(tabs[i][2]), tabs[i][1]]));
+    if (tabs[i][0] === tab) { bar.lastChild.setAttribute('aria-current', 'page'); }
   }
-  root.appendChild(RF.el('div.wrap', { style: 'max-width:1000px' }, [RF.el('h1.title', null, 'Settings'), bar, body]));
+  root.appendChild(RF.el('div.wrap.settings', null, [RF.el('h1.title', null, 'Settings'), RF.el('div.split', null, [bar, body])]));
+  /* On a phone the row of tabs is wider than the screen. */
+  if (bar.querySelector('.on')) { bar.scrollLeft = bar.querySelector('.on').offsetLeft - 60; }
   body.appendChild(RF.loading());
   RF.loadSettings(RF.live(function (error) {
     RF.clear(body);
@@ -2412,6 +3095,9 @@ RF.parseHeaders = function (text) {
   return out;
 };
 
+/* The first letter of a source as its badge. */
+RF.mono = function (name) { return RF.el('i.mono', { 'aria-hidden': 'true' }, name.charAt(0).toUpperCase()); };
+
 /* ---- Connections ---- */
 
 RF.tabs.connections = function (root) {
@@ -2433,7 +3119,7 @@ RF.tabs.connections = function (root) {
     return RF.el('section.panel', null, [
       RF.el('h2', null, 'Add external sources at your own risk'),
       RF.el('p', null, 'Rustflix comes without any content, websites or streams. Websites and APIs you connect are your own choice and responsibility: only add sources you are allowed to use.'),
-      RF.el('p', null, 'All requests are made by this PC, from your internet connection. Local folders do not need this step.'),
+      RF.el('p', null, 'All requests are made by this ' + RF.machine() + ', from your internet connection. Local folders do not need this step.'),
       ok, RF.el('div', { style: 'margin-top:12px' }, button)
     ]);
   }
@@ -2441,7 +3127,7 @@ RF.tabs.connections = function (root) {
   function head() {
     RF.clear(top);
     if (!RF.settings.risk_accepted) { top.appendChild(gate()); return; }
-    top.appendChild(RF.el('div.btns', null, [
+    top.appendChild(RF.el('div.btns.two', null, [
       RF.el('button.btn.main', { type: 'button', onclick: add }, [RF.icon('plus'), 'Add Connection']),
       RF.el('button.btn', { type: 'button', onclick: importForm }, 'Import blueprint')
     ]));
@@ -2464,9 +3150,8 @@ RF.tabs.connections = function (root) {
   }
 
   function row(c) {
-    var names = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
     var pill = RF.el('div', null, health(c.last_status));
-    var enabled = RF.checkbox('On', c.enabled, function (on) {
+    var enabled = RF.checkbox(' ', c.enabled, function (on) {
       RF.request('PUT', '/api/connections/' + c.id, { enabled: on }, function (error) { RF.toast(error ? error.message : c.name + (on ? ' is on' : ' is off')); });
     });
     var test = RF.el('button.btn.small', { type: 'button' }, 'Re-test');
@@ -2478,10 +3163,12 @@ RF.tabs.connections = function (root) {
         });
       });
     };
+    enabled.className += ' switch';
+    enabled.box.setAttribute('aria-label', c.name + ' is on');
     return RF.el('section.panel', null, [
       RF.el('div.conn', null, [
-        RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (names[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
-        RF.el('div', { style: 'margin-right:14px' }, enabled),
+        RF.mono(c.name), RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (RF.kinds[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
+        enabled,
         RF.el('div.btns', null, [
           test,
           RF.el('button.btn.small', { type: 'button', onclick: function () { editor({ id: c.id, kind: c.kind, name: c.name, blueprint: c.blueprint, notes: [] }); window.scrollTo(0, 0); } }, 'Edit'),
@@ -2678,32 +3365,36 @@ RF.tabs.connections = function (root) {
 /* ---- Local folders ---- */
 
 RF.tabs.folders = function (root) {
-  var path = RF.el('input.input', { type: 'text', placeholder: 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  var local = RF.settings.on_this_pc, machine = RF.machine();
+  var path = RF.el('input.input', { type: 'text', placeholder: machine === 'phone' ? '/storage/emulated/0/Movies' : 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
   var name = RF.el('input.input', { type: 'text', maxlength: '60', placeholder: 'Folder name' });
   var type = 'movie', list = RF.el('div'), picker = RF.el('div');
   var button = RF.el('button.btn.main', { type: 'submit' }, 'Add folder');
   var form = RF.el('form', null, [
-    RF.field('Folder on the PC', path, RF.settings.on_this_pc ? '' : 'Type the full path. Browsing folders works only on the PC itself.'),
     picker,
+    RF.field('Folder on the ' + machine, path, local ? '' : 'Type the full path. Browsing folders works only on the ' + machine + ' itself.'),
     RF.el('div.half', null, [
       RF.el('div', null, RF.field('Contains', RF.select('Contains', [['movie', 'Movies'], ['tv', 'TV Shows'], ['anime', 'Anime']], type, function (v) { type = v; }))),
       RF.el('div', null, RF.field('Name (optional)', name))
     ]),
-    RF.el('div.btns', null, [button, RF.settings.on_this_pc ? RF.el('button.btn', { type: 'button', onclick: function () { browse(path.value); } }, 'Browse…') : null])
+    RF.el('div.btns', null, button)
   ]);
 
+  /* The folders inside `at`; '' is where browsing starts. A tap opens one and chooses it at the same time. */
   function browse(at) {
-    RF.get('/api/folders', { path: at }, function (error, data) {
+    RF.get('/api/folders', { path: at }, RF.live(function (error, data) {
       var box = RF.el('div.pick');
+      function row(label, icon, go) { return RF.el('button', { type: 'button', onclick: function () { browse(go); } }, [RF.icon(icon), RF.el('span', null, label)]); }
       if (error) {
         if (at) { browse(''); } else { RF.toast(error.message); }
         return;
       }
       path.value = data.path;
-      if (data.parent !== null) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(data.parent); } }, '‹ Back')); }
-      data.folders.forEach(function (f) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(f); } }, f.replace(/[\\\/]$/, '').split(/[\\\/]/).pop() || f)); });
+      if (data.parent !== null) { box.appendChild(row('Back', 'left', data.parent)); }
+      data.folders.forEach(function (f) { box.appendChild(row(f.name, 'folder', f.path)); });
+      if (at && !data.folders.length) { box.appendChild(RF.el('p.muted', null, 'No folders in here. Add this one below.')); }
       RF.clear(picker).appendChild(box);
-    });
+    }));
   }
 
   function draw() {
@@ -2739,16 +3430,69 @@ RF.tabs.folders = function (root) {
         done();
         if (error) { RF.toast(error.message); return; }
         RF.toast(l.item_count + ' videos found in ' + l.name);
-        path.value = '';
         name.value = '';
-        RF.clear(picker);
+        if (local) { browse(''); } else { path.value = ''; }
         draw();
       });
     });
   };
-  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are read from the PC and never changed. Names like "Show S01E02" become series.'), form]));
+  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are only read, never changed. Names like "Show S01E02" become series.'), form]));
   root.appendChild(list);
+  if (local) {
+    /* The phone app has to ask for the videos first. */
+    window.rfVideos = RF.live(function (allowed) {
+      browse('');
+      if (!allowed) { RF.toast('Without this permission Rustflix cannot see your videos'); }
+    });
+    if (window.RustflixApp) { window.RustflixApp.askForVideos(); } else { browse(''); }
+  }
   draw();
+};
+
+/* ---- Devices: how another screen gets here ---- */
+
+RF.copy = function (text, said) {
+  var box = RF.el('textarea', { value: text, readonly: 'readonly', style: 'position:fixed;top:0;left:-999px' }), done = false;
+  document.body.appendChild(box);
+  box.focus();
+  box.setSelectionRange(0, text.length);
+  try { done = document.execCommand('copy'); } catch (e) { /* then it can still be typed */ }
+  document.body.removeChild(box);
+  RF.toast(done ? said || 'Address copied' : text);
+};
+
+RF.tabs.devices = function (root) {
+  var s = RF.settings, url = s.lan_url, phone = RF.machine() === 'phone', step = 0;
+  function line(title, text) {
+    step++;
+    return RF.el('li', null, [RF.el('i', null, step), RF.el('b', null, title), RF.el('span', null, text)]);
+  }
+  if (!url) {
+    root.appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, 'No network'),
+      RF.el('p', null, phone ? 'Turn on Wi-Fi or the hotspot of this phone, so that other devices can reach it.' : 'This PC is not connected to a network, so other devices cannot reach it.'),
+      RF.el('button.btn.main', { type: 'button', onclick: function () { RF.render(); } }, 'Check again')
+    ]));
+    return;
+  }
+  root.appendChild(RF.el('section.panel.link', null, [
+    RF.el('div.code', { 'aria-hidden': 'true' }, RF.qr(url)),
+    RF.el('div.link-text', null, [
+      RF.el('h2', null, 'Watch on another screen'),
+      RF.el('p', null, 'Point the camera of a phone or tablet at the code, or type this address into any browser:'),
+      RF.el('div.address', null, url.replace('http://', '')),
+      RF.el('button.btn', { type: 'button', onclick: function () { RF.copy(url); } }, 'Copy address')
+    ])
+  ]));
+  root.appendChild(RF.el('section.panel', null, [
+    RF.el('h2', null, 'How it works'),
+    RF.el('ol.steps', null, [
+      line('Same network', phone ? 'The other device uses the same Wi-Fi as this phone, or the hotspot of this phone.' : 'The other device uses the same Wi-Fi or router as this PC.'),
+      line('Open the address', 'Nothing has to be installed there. Even an iPad from 2012 only needs its browser.'),
+      line('Keep it at hand', 'iPhone and iPad: Share, then Add to Home Screen. Android: the ⋮ menu, then Add to Home screen.')
+    ]),
+    RF.el('p.muted.last', null, phone ? 'Rustflix keeps running while you use other apps. A notification shows that, and stops it.' : 'Rustflix has to be running on this PC. If the address does not open elsewhere, allow Rustflix in the Windows firewall for private networks.')
+  ]));
 };
 
 /* ---- Playback ---- */
@@ -2764,12 +3508,13 @@ RF.tabs.playback = function (root) {
   key = RF.el('input.input', { type: 'password', autocomplete: 'off', placeholder: s.tmdb_key_set ? 'A key is saved' : 'Paste your key' });
   ffmpeg = RF.el('input.input', { type: 'text', value: s.ffmpeg_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
   browser = RF.el('input.input', { type: 'text', value: s.browser_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
+  if (s.ffmpeg && s.ffmpeg !== 'ready') { root.appendChild(RF.converter()); }
   root.appendChild(RF.el('section.panel', null, [
     RF.el('h2', null, 'Playback'),
-    RF.el('p', null, 'Automatic plays a stream directly when the iPad 4 can decode it, and lets the PC convert it otherwise.'),
+    RF.el('p', null, 'Automatic plays a stream as it is when every device can, and lets the ' + RF.machine() + ' convert it otherwise.'),
     RF.el('div.half', null, [
-      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use iPad 4 Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
-      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the PC'], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
+      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
+      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the ' + RF.machine()], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
     ]),
     RF.checkbox('Show JavaScript errors on screen', s.debug_overlay, function (on) { send({ debug_overlay: on }); })
   ]));
@@ -2783,13 +3528,45 @@ RF.tabs.playback = function (root) {
     ])
   ]));
   root.appendChild(RF.el('section.panel', null, [
-    RF.el('h2', null, 'Programs and network'),
-    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the PC itself.'),
-    RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
-    RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
-    RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs')),
+    RF.el('h2', null, RF.machine() === 'phone' ? 'Network' : 'Programs and network'),
+    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the ' + RF.machine() + ' itself.'),
+    /* The phone app brings everything along. */
+    RF.machine() === 'phone' ? null : RF.el('div', null, [
+      RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
+      RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
+      RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs'))
+    ]),
     local ? RF.checkbox('Answer devices outside the home network. There is no password, so anyone who finds the address can use Rustflix.', s.remote_access, function (on) { send({ remote_access: on }); }) : null
   ]));
+};
+
+/* FFmpeg is missing: what it is for, and how to get it. */
+RF.converter = function () {
+  var s = RF.settings, words = RF.el('p'), box = RF.el('div.btns');
+  function say(text) { RF.clear(words).appendChild(document.createTextNode(text)); }
+  function wait() {
+    say('Installing FFmpeg. This takes a few minutes, and you can go on using Rustflix.');
+    RF.clear(box).appendChild(RF.el('div.spin.left'));
+    setTimeout(RF.live(function () {
+      RF.loadSettings(RF.live(function () {
+        if (RF.settings.ffmpeg === 'installing') { wait(); return; }
+        RF.toast(RF.settings.ffmpeg === 'ready' ? 'FFmpeg is ready' : 'FFmpeg was not installed');
+        RF.render();
+      }));
+    }), 2500);
+  }
+  function ask() {
+    say((s.ffmpeg === 'failed' ? 'That did not work: ' + s.ffmpeg_problem + ' ' : '') + 'Some videos play only on newer devices. With the free program FFmpeg, Rustflix converts them while you watch. ' +
+      (!s.can_install_ffmpeg ? 'Get it from ffmpeg.org and start Rustflix again.' : s.on_this_pc ? 'The download is about 100 MB.' : 'Open this page on the PC to install it with one click.'));
+    RF.clear(box);
+    if (s.can_install_ffmpeg && s.on_this_pc) {
+      box.appendChild(RF.el('button.btn.main', { type: 'button', onclick: function () {
+        RF.post('/api/ffmpeg/install', {}, function (error) { if (error) { RF.toast(error.message); } else { wait(); } });
+      } }, s.ffmpeg === 'failed' ? 'Try again' : 'Install FFmpeg'));
+    }
+  }
+  if (s.ffmpeg === 'installing') { wait(); } else { ask(); }
+  return RF.el('section.panel', null, [RF.el('h2', null, 'FFmpeg is missing'), words, box]);
 };
 
 /* ---- Diagnostics ---- */
@@ -2799,7 +3576,7 @@ RF.tabs.diagnostics = function (root) {
     var table = RF.el('table.kv'), rows, video = document.createElement('video'), i;
     if (error) { root.appendChild(RF.failure(error)); return; }
     rows = [
-      ['Rustflix', d.version], ['Address for the iPad', d.lan_url || 'The PC is not on a network'],
+      ['Rustflix', d.version], ['Address for other devices', d.lan_url || 'Not on a network'],
       ['FFmpeg', d.ffmpeg ? d.ffmpeg_version + ', ' + d.ffmpeg : 'Not found'], ['Converts with', d.encoder + ' at ' + d.encoder_speed + '× real time, up to ' + d.transcode_height + 'p'],
       ['Headless sniffer', d.browser || 'No Chrome, Edge or Brave found'], ['Conversions running', d.running_transcodes], ['Cache', d.cache_mb + ' MB'],
       ['This browser', d.your_browser], ['Screen', window.innerWidth + ' × ' + window.innerHeight + ', scale ' + (window.devicePixelRatio || 1)],
@@ -2819,6 +3596,166 @@ RF.tabs.diagnostics = function (root) {
   }));
 };
 
+/* 45-others.js */
+/* Settings: Others' Connections. Every Rustflix keeps its connections on its own device and shows those its owner has
+   chosen to the other ones in the same network. */
+
+RF.kinds = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
+
+RF.tabs.others = function (root) {
+  var devices = RF.el('div'), friend = RF.el('div'), mine = RF.el('div'), last = '', timer = null, looked = false;
+
+  /* A connection of somebody else, with the one button that matters. */
+  function offer(c, from) {
+    var button = RF.el('button.btn.small' + (c.have ? '' : '.main'), { type: 'button', disabled: c.have }, c.have ? [RF.icon('check'), 'Added'] : [RF.icon('plus'), 'Add']);
+    button.onclick = function () {
+      if (!RF.settings.risk_accepted) { RF.toast('First accept the note under Connections'); RF.go('/settings/connections'); return; }
+      RF.busy(button, 'Adding', function (done) {
+        RF.post('/api/connections', { kind: c.kind, name: c.name, blueprint: c.blueprint }, function (error) {
+          done();
+          if (error) { RF.toast(error.message); return; }
+          c.have = true;
+          button.className = 'btn small';
+          button.disabled = true;
+          RF.clear(button).appendChild(RF.icon('check'));
+          button.appendChild(document.createTextNode('Added'));
+          RF.toast(c.name + ' is now in your Rustflix');
+          last = '';
+          own();
+        });
+      });
+    };
+    return RF.el('div.offer', null, [
+      RF.mono(c.name),
+      RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, c.host + ' · ' + (RF.kinds[c.kind] || c.kind))]), button
+    ]);
+  }
+
+  function shelf(s, from) {
+    var n = s.connections.length;
+    return RF.el('section.panel.peer', null, [
+      RF.el('div.peer-head', null, [RF.el('i', null, RF.icon(from ? 'heart' : 'screens')), RF.el('div', null, [RF.el('h2', null, s.name), RF.el('span.muted', null, !n ? 'Shows no connections' : n === 1 ? '1 connection' : n + ' connections')])]),
+      RF.el('div', null, s.connections.map(function (c) { return offer(c, from); }))
+    ]);
+  }
+
+  function nobody() {
+    var address = RF.el('input.input', { type: 'text', placeholder: '192.168.1.20:8080', 'aria-label': 'Address of the other Rustflix', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var button = RF.el('button.btn', { type: 'submit' }, 'Look');
+    var form = RF.el('form.inline', { onsubmit: function (e) {
+      e.preventDefault();
+      if (!address.value) { address.focus(); return; }
+      RF.busy(button, 'Looking', function (done) {
+        RF.get('/api/nearby', { address: address.value }, RF.live(function (error, data) {
+          done();
+          if (error) { RF.toast(error.message); return; }
+          RF.clear(friend).appendChild(shelf(data.others[0]));
+        }));
+      });
+    } }, [address, button]);
+    return RF.el('section.panel.lonely', null, [
+      RF.el('div.radar', { 'aria-hidden': 'true' }, [RF.el('i'), RF.el('i'), RF.el('span', null, RF.icon('screens'))]),
+      RF.el('h2', null, looked ? 'No other Rustflix yet' : 'Looking around'),
+      RF.el('p', null, 'As soon as another PC or phone in this network runs Rustflix, it appears here with everything its owner shows.'),
+      RF.el('details', null, [RF.el('summary', null, 'It is running, but does not appear'), RF.el('p.muted', null, 'Some routers keep devices from finding each other. Then enter the address the other Rustflix shows under Devices.'), form])
+    ]);
+  }
+
+  function look() {
+    clearTimeout(timer);
+    RF.get('/api/nearby', null, RF.live(function (error, data) {
+      var now = JSON.stringify([error, data && data.others]);
+      /* Drawn anew only when something changed: an open field must keep what was typed. */
+      if (now !== last) {
+        last = now;
+        RF.clear(devices);
+        if (error) { devices.appendChild(RF.failure(error, look)); return; }
+        looked = true;
+        if (data.others.length) { data.others.forEach(function (s) { devices.appendChild(shelf(s)); }); } else { devices.appendChild(nobody()); }
+      }
+      timer = setTimeout(RF.live(look), 6000);
+    }));
+  }
+
+  /* What this device shows, and the same as a text for friends elsewhere. */
+  function own() {
+    RF.get('/api/connections', null, RF.live(function (error, rows) {
+      var name = RF.el('input.input', { type: 'text', maxlength: '40', value: RF.settings.device_name }), list = RF.el('div'), copy;
+      function shared() { return rows.filter(function (c) { return c.shared; }).length; }
+      function label() {
+        copy.disabled = !shared();
+        RF.clear(copy).appendChild(RF.icon('copy'));
+        copy.appendChild(document.createTextNode('Copy code for a friend'));
+      }
+      if (error) { RF.clear(mine).appendChild(RF.failure(error, own)); return; }
+      copy = RF.el('button.btn', { type: 'button', onclick: function () {
+        RF.get('/api/shared/code', null, function (problem, data) {
+          if (problem) { RF.toast(problem.message); return; }
+          RF.copy(data.code, 'Code copied. Send it to a friend.');
+        });
+      } });
+      name.onchange = function () {
+        RF.post('/api/settings', { device_name: name.value }, function (problem) {
+          RF.toast(problem ? problem.message : 'Others now see this device as ' + (name.value || 'its usual name'));
+          RF.loadSettings(function () {});
+        });
+      };
+      rows.forEach(function (c) {
+        var line = RF.checkbox(' ', c.shared, function (on) {
+          RF.request('PUT', '/api/connections/' + c.id, { shared: on }, function (problem) {
+            if (problem) { RF.toast(problem.message); line.box.checked = !on; return; }
+            c.shared = on;
+            label();
+            RF.toast(on ? 'Others in this network can see ' + c.name : c.name + ' is hidden again');
+          });
+        });
+        line.className += ' switch';
+        line.box.setAttribute('aria-label', 'Show ' + c.name + ' to others');
+        list.appendChild(RF.el('div.offer', null, [RF.mono(c.name), RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, c.base_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''))]), line]));
+      });
+      label();
+      RF.clear(mine).appendChild(RF.el('section.panel', null, [
+        RF.el('h2', null, 'What you show to others'),
+        RF.el('p', null, rows.length ? 'Nothing is visible until you switch it on. Cookies, keys and what you watch always stay on this device.' : 'Once you have connections of your own, you choose here which of them others may see.'),
+        list, rows.length ? RF.el('div.half.top', null, [RF.el('div', null, RF.field('Name of this device', name))]) : null,
+        rows.length ? copy : null
+      ]));
+    }));
+  }
+
+  function fromFriend() {
+    var text = RF.el('textarea.input.code-in', { placeholder: 'RUSTFLIX1.…', 'aria-label': 'Code from a friend', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' });
+    var button = RF.el('button.btn', { type: 'submit' }, 'Look inside');
+    return RF.el('section.panel', null, [
+      RF.el('h2', null, 'A code from a friend'),
+      RF.el('p', null, 'Friends in another home can copy their connections as a text and send it with any messenger. Paste it here to see what is in it.'),
+      RF.el('form', { onsubmit: function (e) {
+        e.preventDefault();
+        if (!text.value) { text.focus(); return; }
+        if (!RF.settings.risk_accepted) { RF.toast('First accept the note under Connections'); RF.go('/settings/connections'); return; }
+        RF.busy(button, 'Reading', function (done) {
+          RF.post('/api/shared/code', { code: text.value }, RF.live(function (error, data) {
+            done();
+            if (error) { RF.toast(error.message); return; }
+            text.value = '';
+            RF.clear(friend).appendChild(shelf(data, true));
+          }));
+        });
+      } }, [text, button])
+    ]);
+  }
+
+  root.appendChild(RF.el('p.lead', null, 'See what other people in your home have connected and add it with one click. There is no server in between: every connection stays on the device of its owner.'));
+  root.appendChild(devices);
+  root.appendChild(friend);
+  root.appendChild(mine);
+  root.appendChild(fromFriend());
+  RF.leave = function () { clearTimeout(timer); };
+  devices.appendChild(nobody());
+  look();
+  own();
+};
+
 /* 90-start.js */
 /* Startup. */
 window.onpopstate = function () { RF.render(); };
@@ -2833,6 +3770,6 @@ document.addEventListener('keydown', function (e) {
 }, false);
 document.addEventListener('touchstart', function () { document.documentElement.className = ''; }, false);
 
-RF.loadSettings(function () { RF.render(); });
+RF.loadSettings(function () { RF.loadPeople(function () { RF.render(); }); });
 
 }());

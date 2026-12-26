@@ -51,7 +51,7 @@ impl Server {
     }
 
     async fn open(dir: PathBuf, site: String, log: Log) -> Self {
-        let cfg = Config { host: "127.0.0.1".into(), port: 0, cache_dir: dir.join("cache"), data_dir: dir.clone(), mdns: false };
+        let cfg = Config { host: "127.0.0.1".into(), port: 0, cache_dir: dir.join("cache"), data_dir: dir.clone(), mdns: false, folders: Vec::new() };
         let db = Db::open(&cfg.db_path()).unwrap();
         let app = App::new(cfg, db).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -159,6 +159,11 @@ pub async fn fixtures() -> Option<&'static Fixtures> {
     .as_ref()
 }
 
+/// Makes the video of the mock website now. Its first visitor would otherwise wait for FFmpeg, unlike on any real site.
+pub async fn film_ready() {
+    hls_files().await;
+}
+
 /// A short H.264 HLS stream encrypted with AES-128, in memory.
 async fn hls_files() -> &'static HashMap<String, Vec<u8>> {
     static FILES: OnceCell<HashMap<String, Vec<u8>>> = OnceCell::const_new();
@@ -228,9 +233,12 @@ fn has_referer(h: &HeaderMap, part: &str) -> bool {
 
 async fn detail(Path((kind, slug)): Path<(String, String)>) -> Html<String> {
     let title = format!("{}{}", slug[..1].to_uppercase(), slug[1..].replace('-', " "));
+    // The same year as in the lists.
+    let year = slug.strip_prefix("title-").and_then(|i| i.parse::<usize>().ok()).map_or(2020, |i| 2000 + i % 20);
     let mut page = format!(
         r#"<html><head><meta property="og:description" content="What {} is about."></head><body><h1>{title}</h1>
-           <a href="/genre/drama">Drama</a><a href="/genre/mystery">Mystery</a>"#,
+           <a href="/genre/drama">Drama</a><a href="/genre/mystery">Mystery</a>
+           <ul><li><span>Premiered:</span> Spring {year}</li><li>Status: <b>Completed</b></li></ul>"#,
         title.to_lowercase()
     );
     if kind == "tv" && !slug.contains("episode") {

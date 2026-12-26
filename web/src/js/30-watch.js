@@ -132,7 +132,7 @@ RF.pages.watch = function (root, route) {
     }
     if (convert) {
       tried[failed.id] = true;
-      RF.toast(why + ' Switching to iPad 4 Safe mode.');
+      RF.toast(why + ' Switching to Safe Transcode.');
       play(failed, 'safe', position());
       return;
     }
@@ -314,11 +314,11 @@ RF.pages.watch = function (root, route) {
         modes.push(pill('Direct Proxy (Fast)', mode === 'direct', function () { if (mode !== 'direct') { tried[stream.id] = true; play(stream, 'direct', position()); } }));
       }
       if (stream.safe_url) {
-        modes.push(pill('iPad 4 Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
+        modes.push(pill('Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
       }
       strip.appendChild(line('Playback', modes));
       if (mode === 'safe' && stream.recommended === 'safe' && stream.reason) {
-        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the PC converts it while you watch.'));
+        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the ' + RF.machine() + ' converts it while you watch.'));
       }
       if (stream.audio_tracks.length > 1 && stream.safe_url) {
         stream.audio_tracks.forEach(function (t) {
@@ -358,7 +358,7 @@ RF.pages.watch = function (root, route) {
     if (!s.direct_url && !s.safe_url) {
       stream = s;
       unload();
-      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. Install FFmpeg on the PC to watch it.')]);
+      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. That needs FFmpeg on the ' + RF.machine() + '.')]);
       controls();
       return;
     }
@@ -444,7 +444,7 @@ RF.pages.watch = function (root, route) {
     season = next.season;
     range = Math.floor(inSeason().indexOf(next) / 60);
     again = false;
-    history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
+    history.replaceState(history.state, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
     drawNow();
     drawSeasons();
     drawEpisodes();
@@ -511,7 +511,11 @@ RF.pages.watch = function (root, route) {
       var name = 'Episode ' + e.number, state = watched[e.id] ? 'Watched' : positions[e.id] > 5 ? 'Stopped at ' + RF.time(positions[e.id]) : '';
       grid.appendChild(RF.el('button.ep' + (e === episode ? '.on' : ''), {
         type: 'button', 'aria-label': [name, e.title, state].filter(function (x) { return !!x; }).join(', '), 'aria-current': e === episode ? 'true' : null,
-        onclick: function () { choose(e, true); window.scrollTo(0, 0); }
+        onclick: function () {
+          choose(e, true);
+          /* On a phone the video stays in view by itself. */
+          if (stage.getBoundingClientRect().top < 0) { window.scrollTo(0, 0); }
+        }
       }, RF.el('span.ep-in' + (e.thumbnail ? '.pic' : ''), null, [
         e.thumbnail ? RF.el('img', { src: e.thumbnail, alt: '', onerror: function () { this.style.visibility = 'hidden'; } }) : RF.el('span.no', null, e.number),
         RF.el('span.ep-text', null, [RF.el('b', null, e.title || name), RF.el('em', null, e.title && e.thumbnail ? name + (state ? ' · ' + state : '') : state)]),
@@ -604,7 +608,7 @@ RF.pages.watch = function (root, route) {
       drawEpisodes();
       controls();
       if (route.params.play) {
-        history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
+        history.replaceState(history.state, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
         loadStreams(resumeAt());
       } else {
         idle();

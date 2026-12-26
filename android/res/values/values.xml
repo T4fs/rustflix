@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rustflix</string>
+    <string name="channel">Rustflix is running</string>
+    <string name="running">Rustflix is running</string>
+    <string name="open_there">Other screens open %1$s</string>
+    <string name="no_network">Turn on Wi-Fi or the hotspot, so other devices can reach this phone</string>
+    <string name="stop">Stop</string>
+    <string name="starting">Starting</string>
+    <string name="failed">Rustflix could not start</string>
+    <string name="again">Try again</string>
+    <color name="page">#08080A</color>
+    <color name="logo">#16307A</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:colorBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+        <item name="android:colorAccent">#6CA4FF</item>
+    </style>
+</resources>

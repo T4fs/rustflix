@@ -5,3 +5,5 @@
 *.log
 /rustflix.env
 /web/node_modules
+# The Windows app, when it lies here to use the data of this folder.
+/Rustflix.exe

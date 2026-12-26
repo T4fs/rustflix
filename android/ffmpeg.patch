@@ -1,0 +1,81 @@
+Lets the H.264 encoder of Android phones start without a global header.
+
+HLS asks encoders for a global header. FFmpeg gets one from MediaCodec by encoding a test picture and flushing the
+encoder. On Android 8 the encoder then never answers again, and on newer versions the video sometimes ends before it
+begins. With this change FFmpeg leaves the test picture out and writes the parameter sets before every keyframe.
+
+This file changes FFmpeg n8.1.4 and is under the same licence, LGPL 2.1 or later.
+
+--- a/libavcodec/mediacodecenc.c
++++ b/libavcodec/mediacodecenc.c
+@@ -74,6 +74,7 @@
+ 
+     uint8_t *extradata;
+     int extradata_size;
++    int extradata_sent;
+     int eof_sent;
+ 
+     AVFrame *frame;
+@@ -149,23 +150,6 @@
+     ff_AMediaFormat_delete(out_format);
+ }
+ 
+-static int extract_extradata_support(AVCodecContext *avctx)
+-{
+-    const AVBitStreamFilter *bsf = av_bsf_get_by_name("extract_extradata");
+-
+-    if (!bsf) {
+-        av_log(avctx, AV_LOG_WARNING, "extract_extradata bsf not found\n");
+-        return 0;
+-    }
+-
+-    for (int i = 0; bsf->codec_ids[i] != AV_CODEC_ID_NONE; i++) {
+-        if (bsf->codec_ids[i] == avctx->codec_id)
+-            return 1;
+-    }
+-
+-    return 0;
+-}
+-
+ static int mediacodec_init_bsf(AVCodecContext *avctx)
+ {
+     MediaCodecEncContext *s = avctx->priv_data;
+@@ -178,8 +162,10 @@
+     if (avctx->pix_fmt == AV_PIX_FMT_MEDIACODEC)
+         return 0;
+ 
+-    s->extract_extradata = (avctx->flags & AV_CODEC_FLAG_GLOBAL_HEADER) &&
+-                           extract_extradata_support(avctx);
++    // Changed for Rustflix: a global header needs a test picture and a flush right after
++    // the start, which stalls some encoders. mediacodec_receive() repeats the parameter
++    // sets instead.
++    s->extract_extradata = 0;
+     if (!crop_right && !crop_bottom && !s->extract_extradata)
+         return 0;
+ 
+@@ -726,15 +712,20 @@
+         return mediacodec_receive(avctx, pkt);
+     }
+ 
+-    ret = ff_get_encode_buffer(avctx, pkt, out_info.size + s->extradata_size, 0);
++    // Changed for Rustflix: the parameter sets come before every keyframe and not only
++    // before the first one, so that each HLS segment can be decoded by itself.
++    if (!s->extradata_sent ||
++        (out_info.flags & ff_AMediaCodec_getBufferFlagKeyFrame(codec))) {
++        extradata_size = s->extradata_size;
++        s->extradata_sent = 1;
++    }
++
++    ret = ff_get_encode_buffer(avctx, pkt, out_info.size + extradata_size, 0);
+     if (ret < 0)
+       goto bailout;
+ 
+-    if (s->extradata_size) {
+-        extradata_size = s->extradata_size;
+-        s->extradata_size = 0;
++    if (extradata_size)
+         memcpy(pkt->data, s->extradata, extradata_size);
+-    }
+     memcpy(pkt->data + extradata_size, out_buf + out_info.offset, out_info.size);
+     pkt->pts = av_rescale_q(out_info.presentationTimeUs, AV_TIME_BASE_Q, avctx->time_base);
+     if (s->pts_as_dts)

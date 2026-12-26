@@ -4,7 +4,13 @@ use crate::{
     config::Config,
     db::Db,
     error::Result,
-    media::{ffmpeg::Tools, transcode::Transcoder},
+    learn::Reader,
+    media::{
+        ffmpeg::{ENCODERS, Tools},
+        install::Install,
+        transcode::Transcoder,
+    },
+    nearby::Peers,
     net::HttpPool,
     proxy::{fetch, image::Signer, registry::Registry},
     providers::ProviderCache,
@@ -16,7 +22,7 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     ops::Deref,
     sync::{
-        Arc, Mutex, PoisonError, RwLock,
+        Arc, Mutex, MutexGuard, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU16, Ordering},
     },
     time::{Duration, Instant},
@@ -34,11 +40,17 @@ pub struct Inner {
     pub providers: ProviderCache,
     pub cache: TtlCache,
     tools: RwLock<Tools>,
+    measured: tokio::sync::watch::Sender<bool>,
+    install: Mutex<Install>,
     port: AtomicU16,
     remote_access: AtomicBool,
     /// Work already under way, so a page that asks again does not start it twice.
     in_flight: Mutex<HashSet<String>>,
     client_log: Mutex<VecDeque<String>>,
+    /// When somebody last asked for a page.
+    used: Mutex<Instant>,
+    reader: Mutex<Reader>,
+    peers: Mutex<Peers>,
 }
 
 #[derive(Clone)]
@@ -98,11 +110,16 @@ impl App {
             sniffer: Sniffer::default(),
             providers: ProviderCache::default(),
             cache: TtlCache::default(),
-            tools: RwLock::new(Tools { encoder: "libx264".into(), ..Tools::default() }),
+            tools: RwLock::new(Tools { encoder: ENCODERS[0].into(), ..Tools::default() }),
+            measured: tokio::sync::watch::Sender::new(false),
+            install: Mutex::default(),
             port: AtomicU16::new(port),
             remote_access: AtomicBool::new(remote),
             in_flight: Mutex::default(),
             client_log: Mutex::default(),
+            used: Mutex::new(Instant::now()),
+            reader: Mutex::default(),
+            peers: Mutex::default(),
         })))
     }
 
@@ -110,12 +127,39 @@ impl App {
         self.tools.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Looks for FFmpeg and a browser again, using the paths from Settings.
-    pub async fn detect_tools(&self) {
+    fn set_tools(&self, tools: Tools) {
+        *self.tools.write().unwrap_or_else(PoisonError::into_inner) = tools;
+    }
+
+    /// Looks for FFmpeg and a browser, using the paths from Settings. This is quick.
+    pub async fn find_tools(&self) {
         let ffmpeg: Option<String> = self.db.setting("ffmpeg_path");
         let browser: Option<String> = self.db.setting("browser_path");
-        let tools = Tools::detect(ffmpeg.as_deref(), crate::sniffer::find_browser(browser.as_deref())).await;
-        *self.tools.write().unwrap_or_else(PoisonError::into_inner) = tools;
+        self.set_tools(Tools::find(ffmpeg.as_deref(), crate::sniffer::find_browser(browser.as_deref())).await);
+    }
+
+    /// Finds out what this FFmpeg can do and which encoder is the fastest here. That takes some seconds.
+    pub async fn measure_tools(&self) {
+        self.set_tools(self.tools().measure().await);
+        self.measured.send_replace(true);
+    }
+
+    pub async fn detect_tools(&self) {
+        self.find_tools().await;
+        self.measure_tools().await;
+    }
+
+    pub async fn tools_measured(&self) {
+        let _ = self.measured.subscribe().wait_for(|done| *done).await;
+    }
+
+    /// How far the installation of FFmpeg is.
+    pub fn install(&self) -> Install {
+        self.install.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub fn set_install(&self, state: Install) {
+        *self.install.lock().unwrap_or_else(PoisonError::into_inner) = state;
     }
 
     pub fn port(&self) -> u16 {
@@ -132,6 +176,25 @@ impl App {
 
     pub fn set_remote_access(&self, on: bool) {
         self.remote_access.store(on, Ordering::Relaxed);
+    }
+
+    /// Somebody is using Rustflix right now.
+    pub fn touch(&self) {
+        *self.used.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+    }
+
+    /// How long nobody has asked for a page.
+    pub fn idle(&self) -> Duration {
+        self.used.lock().unwrap_or_else(PoisonError::into_inner).elapsed()
+    }
+
+    pub fn reader(&self) -> MutexGuard<'_, Reader> {
+        self.reader.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Every other Rustflix heard of in this network.
+    pub fn peers(&self) -> MutexGuard<'_, Peers> {
+        self.peers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Claims a piece of work; `false` means someone else is doing it. Pair with [`App::end`].

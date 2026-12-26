@@ -757,7 +757,7 @@ async fn sample_first(fetcher: &Fetcher, draft: &mut Draft) {
     draft.notes.push(if fetcher.app.tools().browser.is_some() {
         "The player loads its video with JavaScript, so streams use the headless sniffer (headless_sniff).".into()
     } else {
-        "The player loads its video with JavaScript. That needs Chrome, Edge or Brave on the PC, and none was found.".into()
+        crate::sniffer::no_browser("The player loads its video with JavaScript.")
     });
 }
 

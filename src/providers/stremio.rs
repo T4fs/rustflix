@@ -2,7 +2,9 @@
 
 use super::{
     Browse, Card, CatalogPage, Episode, Fetcher, HomeFeed, Location, MediaDetails, MediaProvider, MediaType, ResolvedStream,
-    Shelf, StreamKind, SubtitleTrack, kind_from_url,
+    Shelf, StreamKind, SubtitleTrack,
+    facts::{self, Facts},
+    kind_from_url,
     rules::squeeze,
     site::{audio_kind, group_seasons, language_code, quality_label},
 };
@@ -62,6 +64,11 @@ fn card(meta: &Value, fallback_kind: &str) -> Option<Card> {
         rating: text("imdbRating"),
         synopsis: text("description"),
         genres,
+        facts: Facts {
+            status: text("status").and_then(|s| facts::status(&s)),
+            season: text("released").and_then(|d| facts::season(&d)).map(|(name, _)| name),
+            ..Facts::default()
+        },
         ..Card::default()
     })
 }
