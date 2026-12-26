@@ -51,7 +51,7 @@ impl Server {
     }
 
     async fn open(dir: PathBuf, site: String, log: Log) -> Self {
-        let cfg = Config { host: "127.0.0.1".into(), port: 0, cache_dir: dir.join("cache"), data_dir: dir.clone(), mdns: false };
+        let cfg = Config { host: "127.0.0.1".into(), port: 0, cache_dir: dir.join("cache"), data_dir: dir.clone(), mdns: false, folders: Vec::new() };
         let db = Db::open(&cfg.db_path()).unwrap();
         let app = App::new(cfg, db).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

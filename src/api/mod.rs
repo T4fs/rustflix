@@ -44,6 +44,7 @@ pub fn routes() -> Router<App> {
         .route("/api/libraries/{id}", delete(manage::delete_library))
         .route("/api/libraries/{id}/scan", post(manage::scan_library))
         .route("/api/folders", get(manage::folders))
+        .route("/api/ffmpeg/install", post(manage::install_ffmpeg))
         .route("/api/diagnostics", get(manage::diagnostics))
         .route("/api/diagnostics/log", post(manage::client_log))
         .route("/api/cache/clear", post(manage::clear_cache))

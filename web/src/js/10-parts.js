@@ -23,7 +23,10 @@ RF.nav = function (route) {
     /* The dock floats at the bottom, in reach of both thumbs. */
     RF.tabBar = RF.el('nav.dock', { 'aria-label': 'Main' });
     document.body.appendChild(RF.tabBar);
-    RF.searchBox = RF.el('input', { type: 'search', placeholder: 'What do you want to watch?', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+    /* Shown on the page of a title; in its own window Rustflix has no Back button from the browser. */
+    RF.backButton = RF.el('button.back', { type: 'button', 'aria-label': 'Back', onclick: RF.back }, RF.icon('left'));
+    bar.appendChild(RF.backButton);
+    RF.searchBox = RF.el('input', { type: 'search', placeholder: window.innerWidth > 600 ? 'What do you want to watch?' : 'Search', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
     RF.searchBox.oninput = function () {
       clearTimeout(RF.searchTimer);
       RF.searchTimer = setTimeout(RF.searchNow, 400);
@@ -41,7 +44,7 @@ RF.nav = function (route) {
     RF.dockTabs = tabs.map(function (tab) {
       return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
     });
-    RF.glass.start(bar, [bar.firstChild, RF.searchForm, RF.gear], RF.tabBar);
+    RF.glass.start(bar, [bar.firstChild, RF.backButton, RF.searchForm, RF.gear], RF.tabBar);
   }
   /* On the watch page it would cover the playback buttons; the logo leads home from there. */
   RF.tabBar.className = route.name === 'watch' ? 'dock hidden' : 'dock';
@@ -213,7 +216,47 @@ RF.pull = function (row) {
   }, false);
 };
 RF.pageMoved = 0;
-window.addEventListener('scroll', function () { RF.pageMoved = new Date().getTime(); }, false);
+window.addEventListener('scroll', function () {
+  var moved = window.pageYOffset > 24;
+  RF.pageMoved = new Date().getTime();
+  /* On a phone the page then dissolves under the bar on top. */
+  if (moved !== document.body.hasAttribute('data-moved')) {
+    if (moved) { document.body.setAttribute('data-moved', ''); } else { document.body.removeAttribute('data-moved'); }
+  }
+}, false);
+
+/* Tells when a finger wipes sideways over `node`: turn(1) for the next, turn(-1) for the one before. Until then the
+   node follows the finger a little. */
+RF.wipe = function (node, turn) {
+  var x, y, by, sideways;
+  function rest() {
+    node.style.webkitTransition = node.style.transition = '';
+    node.style.webkitTransform = node.style.transform = '';
+  }
+  node.addEventListener('touchstart', function (e) {
+    x = e.touches[0].clientX;
+    y = e.touches[0].clientY;
+    by = 0;
+    sideways = e.touches.length > 1 ? false : null;
+  }, false);
+  node.addEventListener('touchmove', function (e) {
+    var down = e.touches[0].clientY - y;
+    by = e.touches[0].clientX - x;
+    if (sideways === null && Math.abs(by) + Math.abs(down) > 8) { sideways = Math.abs(by) > Math.abs(down); }
+    if (!sideways) { return; }
+    e.preventDefault();
+    node.style.webkitTransition = node.style.transition = 'none';
+    node.style.webkitTransform = node.style.transform = 'translateX(' + Math.round(by * 0.45) + 'px)';
+  }, false);
+  node.addEventListener('touchend', function () {
+    if (sideways) {
+      rest();
+      if (Math.abs(by) > 36) { turn(by < 0 ? 1 : -1); }
+    }
+    sideways = false;
+  }, false);
+  node.addEventListener('touchcancel', rest, false);
+};
 
 RF.ROW = 20;
 

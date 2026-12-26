@@ -120,6 +120,18 @@ impl Resolve for PublicOnlyResolver {
     }
 }
 
+/// Encrypted connections without help from Java, checked against Mozilla's list of certificate authorities. That also
+/// works on old phones, whose own list is out of date.
+#[cfg(target_os = "android")]
+fn android_tls() -> Result<rustls::ClientConfig> {
+    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| AppError::Internal(format!("TLS: {e}")))?;
+    Ok(config.with_root_certificates(roots).with_no_client_auth())
+}
+
 /// Hands out one HTTP client per connection, so every connection has its own cookie jar.
 #[derive(Default)]
 pub struct HttpPool {
@@ -151,6 +163,10 @@ impl HttpPool {
             .read_timeout(Duration::from_secs(30));
         if !allow_private {
             builder = builder.dns_resolver(Arc::new(PublicOnlyResolver));
+        }
+        #[cfg(target_os = "android")]
+        {
+            builder = builder.tls_backend_preconfigured(android_tls()?);
         }
         let client = builder.build().map_err(|e| AppError::Internal(format!("HTTP client: {e}")))?;
         map.insert((key.to_string(), allow_private), client.clone());

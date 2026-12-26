@@ -1,6 +1,6 @@
 [package]
 name = "rustflix"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Home streaming server and web-to-API bridge for old and new devices"
@@ -13,10 +13,18 @@ path = "src/lib.rs"
 name = "rustflix"
 path = "src/main.rs"
 
+# The Windows app, released as Rustflix.exe.
+[[bin]]
+name = "rustflix-desktop"
+path = "src/desktop/main.rs"
+required-features = ["desktop"]
+
 [features]
 default = ["sniffer"]
 # Headless browser stream sniffer (drives the Chrome/Edge/Brave/Chromium already installed on the PC).
 sniffer = ["dep:chromiumoxide"]
+# A window of its own and an icon beside the clock (Windows only).
+desktop = ["dep:webview2-com", "dep:windows", "dep:embed-resource"]
 
 [dependencies]
 async-trait = "0.1.92"
@@ -34,7 +42,6 @@ mdns-sd = "0.23.1"
 percent-encoding = "2.3.2"
 rand = "0.10.5"
 regex = "1.13.2"
-reqwest = { version = "0.13.5", features = ["stream", "cookies", "gzip", "brotli", "json"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 scraper = "0.29.0"
 serde = { version = "1.0.230", features = ["derive"] }
@@ -47,8 +54,35 @@ tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 url = "2.5.9"
 
+[target.'cfg(not(target_os = "android"))'.dependencies]
+reqwest = { version = "0.13.5", features = ["stream", "cookies", "gzip", "brotli", "json"] }
+
+# Android gives a program without Java no access to its certificates, so there the list of Mozilla comes along.
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["stream", "cookies", "gzip", "brotli", "json", "charset", "http2", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+webpki-roots = "1"
+
 [target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39.1", optional = true }
 win32job = "2"
+windows = { version = "0.62.2", optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = { version = "3.0.12", optional = true }
 
 [profile.dev]
 debug = 0

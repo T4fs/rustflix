@@ -1,4 +1,4 @@
-//! Rustflix: a small home streaming server whose web interface runs on an iPad 4 (iOS 10.3.3).
+//! Rustflix: a small home streaming server whose web interface runs on old and new devices, down to an iPad 4 (iOS 10.3.3).
 
 pub mod api;
 pub mod config;
@@ -9,9 +9,13 @@ pub mod media;
 pub mod net;
 pub mod providers;
 pub mod proxy;
+pub mod server;
 pub mod sniffer;
 pub mod state;
 pub mod web;
+
+/// What Rustflix runs on, for messages.
+pub const MACHINE: &str = if cfg!(target_os = "android") { "phone" } else { "PC" };
 
 use axum::{Router, middleware};
 use state::App;

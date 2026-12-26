@@ -20,7 +20,8 @@ RF.hero = function (cards) {
     RF.clear(text).appendChild(words);
     for (k = 0; k < cards.length; k++) {
       place = (k - at + cards.length) % cards.length;
-      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away');
+      /* On a phone the previous title looks in from the left, on larger screens it is out of sight. */
+      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away') + (place > 1 && place === cards.length - 1 ? ' prev' : '');
       if (marks.childNodes[k]) { marks.childNodes[k].className = k === at ? 'mark on' : 'mark'; }
     }
   }
@@ -51,6 +52,7 @@ RF.hero = function (cards) {
     deck.appendChild(cover(cards[i], i));
     if (cards.length > 1) { marks.appendChild(mark(i)); }
   }
+  if (cards.length > 1) { RF.wipe(deck, function (way) { show((at + way + cards.length) % cards.length); auto(); }); }
   show(0);
   auto();
   box.stop = function () { clearInterval(timer); };
@@ -71,6 +73,22 @@ RF.shelfSource = function (items) {
   var i;
   for (i = 1; i < items.length; i++) { if (items[i].source_id !== items[0].source_id) { return ''; } }
   return items.length ? items[0].source_id : '';
+};
+
+/* Shown while there is nothing to watch yet: the three ways to go on. */
+RF.welcome = function () {
+  var here = RF.machine() === 'phone' ? 'this phone' : 'this PC', url = RF.settings && RF.settings.lan_url;
+  function way(path, icon, title, text) {
+    return RF.link('a.way', path, {}, [RF.el('i', null, RF.icon(icon)), RF.el('b', null, title), RF.el('span', null, text), RF.icon('right')]);
+  }
+  return RF.el('div.welcome', null, [
+    RF.el('i.star'),
+    RF.el('h1', null, 'Welcome to Rustflix'),
+    RF.el('p', null, 'Your own streaming home. Add something to watch, then open it on any screen in the house.'),
+    way('/settings/folders', 'folder', 'Add your videos', 'Choose a folder on ' + here + '.'),
+    way('/settings/connections', 'globe', 'Connect a source', 'A website, an add-on, a playlist or an API you may use.'),
+    way('/settings/devices', 'screens', 'Watch on another screen', url ? 'Open ' + url.replace('http://', '') + ' there, or scan a code.' : 'Get the address for your other devices.')
+  ]);
 };
 
 RF.listed = {};
@@ -96,11 +114,7 @@ RF.pages.home = function (root) {
     RF.clear(root);
     root.className = home.hero.length ? 'page full' : 'page';
     if (home.empty) {
-      root.appendChild(RF.el('div.welcome', null, [
-        RF.el('h1', null, 'No media connections yet'),
-        RF.el('p', null, 'Open Settings → Connections to add a local folder or connect a web source.'),
-        RF.link('a.btn.main', '/settings/connections', {}, 'Open Settings')
-      ]));
+      root.appendChild(RF.welcome());
       return;
     }
     if (home.hero.length) {
@@ -226,10 +240,10 @@ RF.pages['my-list'] = function (root) {
 /* Every source is asked separately, so fast ones show up without waiting for slow ones. */
 RF.pages.search = function (root, route) {
   var query = route.params.q || '';
-  var chips = RF.el('div', { style: 'margin:14px 0 8px' }), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
+  var chips = RF.el('div.chips'), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
   var results = {}, names = {}, problems = [], waiting = 0, chosen = '', running = [];
   if (document.activeElement !== RF.searchBox) { RF.searchBox.value = query; }
-  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title', null, 'Results for “' + query + '”'), chips, status, body]));
+  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title.quote', null, 'Results for “' + query + '”'), chips, status, body]));
   function chip(id, label) {
     return RF.el('button.pill' + (chosen === id ? '.on' : ''), { type: 'button', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: function () { chosen = id; draw(); } }, label);
   }

@@ -21,7 +21,10 @@ RF.outlines = {
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   tv: 'M3.5 8h17v11h-17zM8 3.5L12 8l4-4.5',
   spark: 'M12 3.5l2.4 6.1 6.1 2.4-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4z',
-  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z'
+  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z',
+  folder: 'M3.5 6h6l2 2.5h9V19h-17z',
+  globe: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17',
+  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5'
 };
 
 RF.icon = function (name) {
@@ -102,12 +105,15 @@ RF.request = function (method, url, body, done) {
       finish({ code: (data && data.error) || 'http', message: (data && data.message) || ('The server answered with error ' + xhr.status) });
     }
   };
-  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix on the PC cannot be reached. Is it still running?' }); };
+  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix cannot be reached. Is it still running on the ' + RF.machine() + '?' }); };
   xhr.ontimeout = function () { finish({ code: 'timeout', message: 'This took too long. Try again.' }); };
   xhr.onabort = function () { finished = true; };
   xhr.send(body ? JSON.stringify(body) : null);
   return xhr;
 };
+
+/* What Rustflix runs on, for texts: a PC or a phone. */
+RF.machine = function () { return (RF.settings && RF.settings.machine) || 'PC'; };
 
 RF.get = function (url, params, done) { return RF.request('GET', url + RF.query(params || {}), null, done); };
 RF.post = function (url, body, done) { return RF.request('POST', url, body || {}, done); };
@@ -183,6 +189,7 @@ RF.render = function () {
   RF.visit = (RF.visit || 0) + 1;
   RF.clear(root);
   root.className = 'page';
+  document.body.setAttribute('data-page', page === RF.pages.home ? 'home' : route.name);
   document.title = 'Rustflix';
   RF.light('');
   RF.nav(route);
@@ -198,9 +205,16 @@ RF.live = function (fn) {
   };
 };
 
+/* Every entry of the history knows how many pages of Rustflix lie before it. */
+RF.depth = function () { return (history.state && history.state.depth) || 0; };
+
 RF.go = function (path, replace) {
-  if (replace) { history.replaceState(null, '', path); } else { history.pushState(null, '', path); }
+  if (replace) { history.replaceState(history.state, '', path); } else { history.pushState({ depth: RF.depth() + 1 }, '', path); }
   RF.render();
+};
+
+RF.back = function () {
+  if (RF.depth()) { history.back(); } else { RF.go('/', true); }
 };
 
 RF.link = function (spec, path, attrs, children) {
@@ -1000,7 +1014,10 @@ RF.nav = function (route) {
     /* The dock floats at the bottom, in reach of both thumbs. */
     RF.tabBar = RF.el('nav.dock', { 'aria-label': 'Main' });
     document.body.appendChild(RF.tabBar);
-    RF.searchBox = RF.el('input', { type: 'search', placeholder: 'What do you want to watch?', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+    /* Shown on the page of a title; in its own window Rustflix has no Back button from the browser. */
+    RF.backButton = RF.el('button.back', { type: 'button', 'aria-label': 'Back', onclick: RF.back }, RF.icon('left'));
+    bar.appendChild(RF.backButton);
+    RF.searchBox = RF.el('input', { type: 'search', placeholder: window.innerWidth > 600 ? 'What do you want to watch?' : 'Search', 'aria-label': 'Search all sources', autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
     RF.searchBox.oninput = function () {
       clearTimeout(RF.searchTimer);
       RF.searchTimer = setTimeout(RF.searchNow, 400);
@@ -1018,7 +1035,7 @@ RF.nav = function (route) {
     RF.dockTabs = tabs.map(function (tab) {
       return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
     });
-    RF.glass.start(bar, [bar.firstChild, RF.searchForm, RF.gear], RF.tabBar);
+    RF.glass.start(bar, [bar.firstChild, RF.backButton, RF.searchForm, RF.gear], RF.tabBar);
   }
   /* On the watch page it would cover the playback buttons; the logo leads home from there. */
   RF.tabBar.className = route.name === 'watch' ? 'dock hidden' : 'dock';
@@ -1190,7 +1207,47 @@ RF.pull = function (row) {
   }, false);
 };
 RF.pageMoved = 0;
-window.addEventListener('scroll', function () { RF.pageMoved = new Date().getTime(); }, false);
+window.addEventListener('scroll', function () {
+  var moved = window.pageYOffset > 24;
+  RF.pageMoved = new Date().getTime();
+  /* On a phone the page then dissolves under the bar on top. */
+  if (moved !== document.body.hasAttribute('data-moved')) {
+    if (moved) { document.body.setAttribute('data-moved', ''); } else { document.body.removeAttribute('data-moved'); }
+  }
+}, false);
+
+/* Tells when a finger wipes sideways over `node`: turn(1) for the next, turn(-1) for the one before. Until then the
+   node follows the finger a little. */
+RF.wipe = function (node, turn) {
+  var x, y, by, sideways;
+  function rest() {
+    node.style.webkitTransition = node.style.transition = '';
+    node.style.webkitTransform = node.style.transform = '';
+  }
+  node.addEventListener('touchstart', function (e) {
+    x = e.touches[0].clientX;
+    y = e.touches[0].clientY;
+    by = 0;
+    sideways = e.touches.length > 1 ? false : null;
+  }, false);
+  node.addEventListener('touchmove', function (e) {
+    var down = e.touches[0].clientY - y;
+    by = e.touches[0].clientX - x;
+    if (sideways === null && Math.abs(by) + Math.abs(down) > 8) { sideways = Math.abs(by) > Math.abs(down); }
+    if (!sideways) { return; }
+    e.preventDefault();
+    node.style.webkitTransition = node.style.transition = 'none';
+    node.style.webkitTransform = node.style.transform = 'translateX(' + Math.round(by * 0.45) + 'px)';
+  }, false);
+  node.addEventListener('touchend', function () {
+    if (sideways) {
+      rest();
+      if (Math.abs(by) > 36) { turn(by < 0 ? 1 : -1); }
+    }
+    sideways = false;
+  }, false);
+  node.addEventListener('touchcancel', rest, false);
+};
 
 RF.ROW = 20;
 
@@ -1306,7 +1363,8 @@ RF.hero = function (cards) {
     RF.clear(text).appendChild(words);
     for (k = 0; k < cards.length; k++) {
       place = (k - at + cards.length) % cards.length;
-      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away');
+      /* On a phone the previous title looks in from the left, on larger screens it is out of sight. */
+      deck.childNodes[k].className = 'cover ' + (place < 3 ? 'c' + place : place === cards.length - 1 ? 'gone' : 'away') + (place > 1 && place === cards.length - 1 ? ' prev' : '');
       if (marks.childNodes[k]) { marks.childNodes[k].className = k === at ? 'mark on' : 'mark'; }
     }
   }
@@ -1337,6 +1395,7 @@ RF.hero = function (cards) {
     deck.appendChild(cover(cards[i], i));
     if (cards.length > 1) { marks.appendChild(mark(i)); }
   }
+  if (cards.length > 1) { RF.wipe(deck, function (way) { show((at + way + cards.length) % cards.length); auto(); }); }
   show(0);
   auto();
   box.stop = function () { clearInterval(timer); };
@@ -1357,6 +1416,22 @@ RF.shelfSource = function (items) {
   var i;
   for (i = 1; i < items.length; i++) { if (items[i].source_id !== items[0].source_id) { return ''; } }
   return items.length ? items[0].source_id : '';
+};
+
+/* Shown while there is nothing to watch yet: the three ways to go on. */
+RF.welcome = function () {
+  var here = RF.machine() === 'phone' ? 'this phone' : 'this PC', url = RF.settings && RF.settings.lan_url;
+  function way(path, icon, title, text) {
+    return RF.link('a.way', path, {}, [RF.el('i', null, RF.icon(icon)), RF.el('b', null, title), RF.el('span', null, text), RF.icon('right')]);
+  }
+  return RF.el('div.welcome', null, [
+    RF.el('i.star'),
+    RF.el('h1', null, 'Welcome to Rustflix'),
+    RF.el('p', null, 'Your own streaming home. Add something to watch, then open it on any screen in the house.'),
+    way('/settings/folders', 'folder', 'Add your videos', 'Choose a folder on ' + here + '.'),
+    way('/settings/connections', 'globe', 'Connect a source', 'A website, an add-on, a playlist or an API you may use.'),
+    way('/settings/devices', 'screens', 'Watch on another screen', url ? 'Open ' + url.replace('http://', '') + ' there, or scan a code.' : 'Get the address for your other devices.')
+  ]);
 };
 
 RF.listed = {};
@@ -1382,11 +1457,7 @@ RF.pages.home = function (root) {
     RF.clear(root);
     root.className = home.hero.length ? 'page full' : 'page';
     if (home.empty) {
-      root.appendChild(RF.el('div.welcome', null, [
-        RF.el('h1', null, 'No media connections yet'),
-        RF.el('p', null, 'Open Settings → Connections to add a local folder or connect a web source.'),
-        RF.link('a.btn.main', '/settings/connections', {}, 'Open Settings')
-      ]));
+      root.appendChild(RF.welcome());
       return;
     }
     if (home.hero.length) {
@@ -1512,10 +1583,10 @@ RF.pages['my-list'] = function (root) {
 /* Every source is asked separately, so fast ones show up without waiting for slow ones. */
 RF.pages.search = function (root, route) {
   var query = route.params.q || '';
-  var chips = RF.el('div', { style: 'margin:14px 0 8px' }), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
+  var chips = RF.el('div.chips'), status = RF.el('div.muted', { role: 'status' }), body = RF.el('div', { style: 'margin-top:12px' });
   var results = {}, names = {}, problems = [], waiting = 0, chosen = '', running = [];
   if (document.activeElement !== RF.searchBox) { RF.searchBox.value = query; }
-  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title', null, 'Results for “' + query + '”'), chips, status, body]));
+  root.appendChild(RF.el('div.wrap', null, [RF.el('h1.title.quote', null, 'Results for “' + query + '”'), chips, status, body]));
   function chip(id, label) {
     return RF.el('button.pill' + (chosen === id ? '.on' : ''), { type: 'button', 'aria-pressed': chosen === id ? 'true' : 'false', onclick: function () { chosen = id; draw(); } }, label);
   }
@@ -1787,7 +1858,7 @@ RF.pages.watch = function (root, route) {
     clearTimeout(lateTimer);
     lateTimer = setTimeout(function () {
       if (stream && !video.paused && !video.ended && video.readyState < 3) { recover(stream.label + ' does not answer.', true); }
-    }, mode === 'safe' ? 60000 : 20000);
+    }, mode === 'safe' ? 60000 : stream.works ? 15000 : 20000);
   }
 
   function play(next, nextMode, at) {
@@ -1844,7 +1915,7 @@ RF.pages.watch = function (root, route) {
     }
     if (convert) {
       tried[failed.id] = true;
-      RF.toast(why + ' Switching to iPad 4 Safe mode.');
+      RF.toast(why + ' Switching to Safe Transcode.');
       play(failed, 'safe', position());
       return;
     }
@@ -2026,11 +2097,11 @@ RF.pages.watch = function (root, route) {
         modes.push(pill('Direct Proxy (Fast)', mode === 'direct', function () { if (mode !== 'direct') { tried[stream.id] = true; play(stream, 'direct', position()); } }));
       }
       if (stream.safe_url) {
-        modes.push(pill('iPad 4 Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
+        modes.push(pill('Safe Transcode', mode === 'safe', function () { if (mode !== 'safe') { play(stream, 'safe', position()); } }));
       }
       strip.appendChild(line('Playback', modes));
       if (mode === 'safe' && stream.recommended === 'safe' && stream.reason) {
-        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the PC converts it while you watch.'));
+        strip.appendChild(RF.el('div.note', null, stream.reason + ', so the ' + RF.machine() + ' converts it while you watch.'));
       }
       if (stream.audio_tracks.length > 1 && stream.safe_url) {
         stream.audio_tracks.forEach(function (t) {
@@ -2070,7 +2141,7 @@ RF.pages.watch = function (root, route) {
     if (!s.direct_url && !s.safe_url) {
       stream = s;
       unload();
-      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. Install FFmpeg on the PC to watch it.')]);
+      message([RF.el('p', null, (s.reason || 'This stream needs converting') + '. That needs FFmpeg on the ' + RF.machine() + '.')]);
       controls();
       return;
     }
@@ -2156,7 +2227,7 @@ RF.pages.watch = function (root, route) {
     season = next.season;
     range = Math.floor(inSeason().indexOf(next) / 60);
     again = false;
-    history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
+    history.replaceState(history.state, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
     drawNow();
     drawSeasons();
     drawEpisodes();
@@ -2223,7 +2294,11 @@ RF.pages.watch = function (root, route) {
       var name = 'Episode ' + e.number, state = watched[e.id] ? 'Watched' : positions[e.id] > 5 ? 'Stopped at ' + RF.time(positions[e.id]) : '';
       grid.appendChild(RF.el('button.ep' + (e === episode ? '.on' : ''), {
         type: 'button', 'aria-label': [name, e.title, state].filter(function (x) { return !!x; }).join(', '), 'aria-current': e === episode ? 'true' : null,
-        onclick: function () { choose(e, true); window.scrollTo(0, 0); }
+        onclick: function () {
+          choose(e, true);
+          /* On a phone the video stays in view by itself. */
+          if (stage.getBoundingClientRect().top < 0) { window.scrollTo(0, 0); }
+        }
       }, RF.el('span.ep-in' + (e.thumbnail ? '.pic' : ''), null, [
         e.thumbnail ? RF.el('img', { src: e.thumbnail, alt: '', onerror: function () { this.style.visibility = 'hidden'; } }) : RF.el('span.no', null, e.number),
         RF.el('span.ep-text', null, [RF.el('b', null, e.title || name), RF.el('em', null, e.title && e.thumbnail ? name + (state ? ' · ' + state : '') : state)]),
@@ -2316,7 +2391,7 @@ RF.pages.watch = function (root, route) {
       drawEpisodes();
       controls();
       if (route.params.play) {
-        history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
+        history.replaceState(history.state, '', RF.watchPath(source, item) + RF.query({ ep: episode ? episode.id : '' }));
         loadStreams(resumeAt());
       } else {
         idle();
@@ -2334,8 +2409,128 @@ RF.pages.watch = function (root, route) {
   open();
 };
 
+/* 35-qr.js */
+/* QR codes for web addresses, so another device only has to look at the screen. Written after ISO 18004: byte mode, error
+   correction M, versions 1 to 6. That is enough for 106 characters. */
+RF.qr = function (text) {
+  /* Of each version: bytes for the content, correction bytes per block, blocks. */
+  var KINDS = [[16, 10, 1], [28, 16, 1], [44, 26, 1], [64, 18, 2], [86, 24, 2], [108, 16, 4]];
+  var version = 0, exp = [], log = [], bits = [], data = [], blocks = [], checks = [], all = [], cells = [], fixed = [], path = '';
+  var kind, size, share, value, i, j, k, x, y, at;
+
+  /* ---- arithmetic in the field of 256 elements ---- */
+  value = 1;
+  for (i = 0; i < 255; i++) {
+    exp[i] = value;
+    log[value] = i;
+    value = value * 2 ^ (value > 127 ? 285 : 0);
+  }
+  function times(a, b) { return a && b ? exp[(log[a] + log[b]) % 255] : 0; }
+
+  /* The remainder of the block divided by the generator polynomial. */
+  function correction(block, n) {
+    var gen = [1], rest = [], a, b, first;
+    for (a = 0; a < n; a++) {
+      gen.push(0);
+      for (b = gen.length - 1; b > 0; b--) { gen[b] ^= times(gen[b - 1], exp[a]); }
+      rest.push(0);
+    }
+    for (a = 0; a < block.length; a++) {
+      first = block[a] ^ rest.shift();
+      rest.push(0);
+      for (b = 0; b < n; b++) { rest[b] ^= times(gen[b + 1], first); }
+    }
+    return rest;
+  }
+
+  /* ---- content ---- */
+  function put(number, count) { while (count > 0) { count--; bits.push(number >> count & 1); } }
+  while (version < 6 && KINDS[version][0] - 2 < text.length) { version++; }
+  if (version === 6) { return null; }
+  kind = KINDS[version];
+  put(4, 4);
+  put(text.length, 8);
+  for (i = 0; i < text.length; i++) { put(text.charCodeAt(i) & 255, 8); }
+  put(0, Math.min(4, kind[0] * 8 - bits.length));
+  while (bits.length % 8) { bits.push(0); }
+  for (i = 0; i < bits.length; i += 8) {
+    value = 0;
+    for (j = 0; j < 8; j++) { value = value * 2 + bits[i + j]; }
+    data.push(value);
+  }
+  for (i = 0; data.length < kind[0]; i++) { data.push(i % 2 ? 17 : 236); }
+  share = kind[0] / kind[2];
+  for (i = 0; i < kind[2]; i++) {
+    blocks.push(data.slice(i * share, (i + 1) * share));
+    checks.push(correction(blocks[i], kind[1]));
+  }
+  for (j = 0; j < share; j++) { for (i = 0; i < blocks.length; i++) { all.push(blocks[i][j]); } }
+  for (j = 0; j < kind[1]; j++) { for (i = 0; i < checks.length; i++) { all.push(checks[i][j]); } }
+
+  /* ---- the fixed patterns ---- */
+  size = 21 + version * 4;
+  for (y = 0; y < size; y++) { cells.push([]); fixed.push([]); }
+  function set(cx, cy, dark) {
+    if (cx >= 0 && cy >= 0 && cx < size && cy < size) { cells[cy][cx] = dark ? 1 : 0; fixed[cy][cx] = true; }
+  }
+  function square(cx, cy, reach, light) {
+    var dx, dy, ring;
+    for (dy = -reach; dy <= reach; dy++) {
+      for (dx = -reach; dx <= reach; dx++) {
+        ring = Math.max(Math.abs(dx), Math.abs(dy));
+        set(cx + dx, cy + dy, light.indexOf(ring) < 0);
+      }
+    }
+  }
+  for (i = 0; i < size; i++) { set(i, 6, i % 2 === 0); set(6, i, i % 2 === 0); }
+  square(3, 3, 4, [2, 4]);
+  square(size - 4, 3, 4, [2, 4]);
+  square(3, size - 4, 4, [2, 4]);
+  if (version) { square(size - 7, size - 7, 2, [1]); }
+  /* Correction M with mask 0, protected by a code of its own. */
+  value = 0;
+  for (i = 0; i < 10; i++) { value = value << 1 ^ (value >> 9) * 0x537; }
+  value = value ^ 0x5412;
+  function format(n) { return value >> n & 1; }
+  for (i = 0; i < 6; i++) { set(8, i, format(i)); }
+  set(8, 7, format(6));
+  set(8, 8, format(7));
+  set(7, 8, format(8));
+  for (i = 9; i < 15; i++) { set(14 - i, 8, format(i)); }
+  for (i = 0; i < 8; i++) { set(size - 1 - i, 8, format(i)); }
+  for (i = 8; i < 15; i++) { set(8, size - 15 + i, format(i)); }
+  set(8, size - 8, 1);
+
+  /* ---- the content, in columns of two from the right, up and down ---- */
+  at = 0;
+  for (i = size - 1; i > 0; i -= 2) {
+    if (i === 6) { i = 5; }
+    for (j = 0; j < size; j++) {
+      for (k = 0; k < 2; k++) {
+        x = i - k;
+        y = i + 1 & 2 ? j : size - 1 - j;
+        if (fixed[y][x]) { continue; }
+        value = at < all.length * 8 ? all[at >> 3] >> 7 - (at & 7) & 1 : 0;
+        cells[y][x] = value ^ ((x + y) % 2 ? 0 : 1);
+        at++;
+      }
+    }
+  }
+
+  /* One path for all dark cells, with the light border that cameras need. */
+  for (y = 0; y < size; y++) {
+    for (x = 0; x < size; x++) {
+      if (!cells[y][x]) { continue; }
+      for (k = 1; cells[y][x + k]; k++) { /* as wide as it goes */ }
+      path += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + k + 'v1h-' + k + 'z';
+      x += k;
+    }
+  }
+  return RF.draw('0 0 ' + (size + 8) + ' ' + (size + 8), 'qr', [['path', { d: path }]]);
+};
+
 /* 40-settings.js */
-/* Settings: Connections, Local Folders, Playback & iPad 4, Diagnostics. */
+/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. */
 
 RF.loadSettings = function (done) {
   RF.get('/api/settings', null, function (error, data) {
@@ -2350,12 +2545,14 @@ RF.loadSettings = function (done) {
 
 RF.pages.settings = function (root, route) {
   var tab = route.parts[1] || 'connections';
-  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['playback', 'Playback & iPad 4'], ['diagnostics', 'Diagnostics']];
+  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['devices', 'Devices'], ['playback', 'Playback'], ['diagnostics', 'Diagnostics']];
   var body = RF.el('div'), bar = RF.el('div.subtabs'), i;
   for (i = 0; i < tabs.length; i++) {
     bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, tabs[i][1]));
   }
   root.appendChild(RF.el('div.wrap', { style: 'max-width:1000px' }, [RF.el('h1.title', null, 'Settings'), bar, body]));
+  /* On a phone the row of tabs is wider than the screen. */
+  if (bar.querySelector('.on')) { bar.scrollLeft = bar.querySelector('.on').offsetLeft - 60; }
   body.appendChild(RF.loading());
   RF.loadSettings(RF.live(function (error) {
     RF.clear(body);
@@ -2433,7 +2630,7 @@ RF.tabs.connections = function (root) {
     return RF.el('section.panel', null, [
       RF.el('h2', null, 'Add external sources at your own risk'),
       RF.el('p', null, 'Rustflix comes without any content, websites or streams. Websites and APIs you connect are your own choice and responsibility: only add sources you are allowed to use.'),
-      RF.el('p', null, 'All requests are made by this PC, from your internet connection. Local folders do not need this step.'),
+      RF.el('p', null, 'All requests are made by this ' + RF.machine() + ', from your internet connection. Local folders do not need this step.'),
       ok, RF.el('div', { style: 'margin-top:12px' }, button)
     ]);
   }
@@ -2441,7 +2638,7 @@ RF.tabs.connections = function (root) {
   function head() {
     RF.clear(top);
     if (!RF.settings.risk_accepted) { top.appendChild(gate()); return; }
-    top.appendChild(RF.el('div.btns', null, [
+    top.appendChild(RF.el('div.btns.two', null, [
       RF.el('button.btn.main', { type: 'button', onclick: add }, [RF.icon('plus'), 'Add Connection']),
       RF.el('button.btn', { type: 'button', onclick: importForm }, 'Import blueprint')
     ]));
@@ -2466,7 +2663,7 @@ RF.tabs.connections = function (root) {
   function row(c) {
     var names = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
     var pill = RF.el('div', null, health(c.last_status));
-    var enabled = RF.checkbox('On', c.enabled, function (on) {
+    var enabled = RF.checkbox(' ', c.enabled, function (on) {
       RF.request('PUT', '/api/connections/' + c.id, { enabled: on }, function (error) { RF.toast(error ? error.message : c.name + (on ? ' is on' : ' is off')); });
     });
     var test = RF.el('button.btn.small', { type: 'button' }, 'Re-test');
@@ -2478,10 +2675,12 @@ RF.tabs.connections = function (root) {
         });
       });
     };
+    enabled.className += ' switch';
+    enabled.box.setAttribute('aria-label', c.name + ' is on');
     return RF.el('section.panel', null, [
       RF.el('div.conn', null, [
         RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (names[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
-        RF.el('div', { style: 'margin-right:14px' }, enabled),
+        enabled,
         RF.el('div.btns', null, [
           test,
           RF.el('button.btn.small', { type: 'button', onclick: function () { editor({ id: c.id, kind: c.kind, name: c.name, blueprint: c.blueprint, notes: [] }); window.scrollTo(0, 0); } }, 'Edit'),
@@ -2678,32 +2877,36 @@ RF.tabs.connections = function (root) {
 /* ---- Local folders ---- */
 
 RF.tabs.folders = function (root) {
-  var path = RF.el('input.input', { type: 'text', placeholder: 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  var local = RF.settings.on_this_pc, machine = RF.machine();
+  var path = RF.el('input.input', { type: 'text', placeholder: machine === 'phone' ? '/storage/emulated/0/Movies' : 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
   var name = RF.el('input.input', { type: 'text', maxlength: '60', placeholder: 'Folder name' });
   var type = 'movie', list = RF.el('div'), picker = RF.el('div');
   var button = RF.el('button.btn.main', { type: 'submit' }, 'Add folder');
   var form = RF.el('form', null, [
-    RF.field('Folder on the PC', path, RF.settings.on_this_pc ? '' : 'Type the full path. Browsing folders works only on the PC itself.'),
     picker,
+    RF.field('Folder on the ' + machine, path, local ? '' : 'Type the full path. Browsing folders works only on the ' + machine + ' itself.'),
     RF.el('div.half', null, [
       RF.el('div', null, RF.field('Contains', RF.select('Contains', [['movie', 'Movies'], ['tv', 'TV Shows'], ['anime', 'Anime']], type, function (v) { type = v; }))),
       RF.el('div', null, RF.field('Name (optional)', name))
     ]),
-    RF.el('div.btns', null, [button, RF.settings.on_this_pc ? RF.el('button.btn', { type: 'button', onclick: function () { browse(path.value); } }, 'Browse…') : null])
+    RF.el('div.btns', null, button)
   ]);
 
+  /* The folders inside `at`; '' is where browsing starts. A tap opens one and chooses it at the same time. */
   function browse(at) {
-    RF.get('/api/folders', { path: at }, function (error, data) {
+    RF.get('/api/folders', { path: at }, RF.live(function (error, data) {
       var box = RF.el('div.pick');
+      function row(label, icon, go) { return RF.el('button', { type: 'button', onclick: function () { browse(go); } }, [RF.icon(icon), RF.el('span', null, label)]); }
       if (error) {
         if (at) { browse(''); } else { RF.toast(error.message); }
         return;
       }
       path.value = data.path;
-      if (data.parent !== null) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(data.parent); } }, '‹ Back')); }
-      data.folders.forEach(function (f) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(f); } }, f.replace(/[\\\/]$/, '').split(/[\\\/]/).pop() || f)); });
+      if (data.parent !== null) { box.appendChild(row('Back', 'left', data.parent)); }
+      data.folders.forEach(function (f) { box.appendChild(row(f.name, 'folder', f.path)); });
+      if (at && !data.folders.length) { box.appendChild(RF.el('p.muted', null, 'No folders in here. Add this one below.')); }
       RF.clear(picker).appendChild(box);
-    });
+    }));
   }
 
   function draw() {
@@ -2739,16 +2942,69 @@ RF.tabs.folders = function (root) {
         done();
         if (error) { RF.toast(error.message); return; }
         RF.toast(l.item_count + ' videos found in ' + l.name);
-        path.value = '';
         name.value = '';
-        RF.clear(picker);
+        if (local) { browse(''); } else { path.value = ''; }
         draw();
       });
     });
   };
-  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are read from the PC and never changed. Names like "Show S01E02" become series.'), form]));
+  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are only read, never changed. Names like "Show S01E02" become series.'), form]));
   root.appendChild(list);
+  if (local) {
+    /* The phone app has to ask for the videos first. */
+    window.rfVideos = RF.live(function (allowed) {
+      browse('');
+      if (!allowed) { RF.toast('Without this permission Rustflix cannot see your videos'); }
+    });
+    if (window.RustflixApp) { window.RustflixApp.askForVideos(); } else { browse(''); }
+  }
   draw();
+};
+
+/* ---- Devices: how another screen gets here ---- */
+
+RF.copy = function (text) {
+  var box = RF.el('textarea', { value: text, readonly: 'readonly', style: 'position:fixed;top:0;left:-999px' }), done = false;
+  document.body.appendChild(box);
+  box.focus();
+  box.setSelectionRange(0, text.length);
+  try { done = document.execCommand('copy'); } catch (e) { /* then it can still be typed */ }
+  document.body.removeChild(box);
+  RF.toast(done ? 'Address copied' : text);
+};
+
+RF.tabs.devices = function (root) {
+  var s = RF.settings, url = s.lan_url, phone = RF.machine() === 'phone', step = 0;
+  function line(title, text) {
+    step++;
+    return RF.el('li', null, [RF.el('i', null, step), RF.el('b', null, title), RF.el('span', null, text)]);
+  }
+  if (!url) {
+    root.appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, 'No network'),
+      RF.el('p', null, phone ? 'Turn on Wi-Fi or the hotspot of this phone, so that other devices can reach it.' : 'This PC is not connected to a network, so other devices cannot reach it.'),
+      RF.el('button.btn.main', { type: 'button', onclick: function () { RF.render(); } }, 'Check again')
+    ]));
+    return;
+  }
+  root.appendChild(RF.el('section.panel.link', null, [
+    RF.el('div.code', { 'aria-hidden': 'true' }, RF.qr(url)),
+    RF.el('div.link-text', null, [
+      RF.el('h2', null, 'Watch on another screen'),
+      RF.el('p', null, 'Point the camera of a phone or tablet at the code, or type this address into any browser:'),
+      RF.el('div.address', null, url.replace('http://', '')),
+      RF.el('button.btn', { type: 'button', onclick: function () { RF.copy(url); } }, 'Copy address')
+    ])
+  ]));
+  root.appendChild(RF.el('section.panel', null, [
+    RF.el('h2', null, 'How it works'),
+    RF.el('ol.steps', null, [
+      line('Same network', phone ? 'The other device uses the same Wi-Fi as this phone, or the hotspot of this phone.' : 'The other device uses the same Wi-Fi or router as this PC.'),
+      line('Open the address', 'Nothing has to be installed there. Even an iPad from 2012 only needs its browser.'),
+      line('Keep it at hand', 'iPhone and iPad: Share, then Add to Home Screen. Android: the ⋮ menu, then Add to Home screen.')
+    ]),
+    RF.el('p.muted.last', null, phone ? 'Rustflix keeps running while you use other apps. A notification shows that, and stops it.' : 'Rustflix has to be running on this PC. If the address does not open elsewhere, allow Rustflix in the Windows firewall for private networks.')
+  ]));
 };
 
 /* ---- Playback ---- */
@@ -2764,12 +3020,13 @@ RF.tabs.playback = function (root) {
   key = RF.el('input.input', { type: 'password', autocomplete: 'off', placeholder: s.tmdb_key_set ? 'A key is saved' : 'Paste your key' });
   ffmpeg = RF.el('input.input', { type: 'text', value: s.ffmpeg_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
   browser = RF.el('input.input', { type: 'text', value: s.browser_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
+  if (s.ffmpeg && s.ffmpeg !== 'ready') { root.appendChild(RF.converter()); }
   root.appendChild(RF.el('section.panel', null, [
     RF.el('h2', null, 'Playback'),
-    RF.el('p', null, 'Automatic plays a stream directly when the iPad 4 can decode it, and lets the PC convert it otherwise.'),
+    RF.el('p', null, 'Automatic plays a stream as it is when every device can, and lets the ' + RF.machine() + ' convert it otherwise.'),
     RF.el('div.half', null, [
-      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use iPad 4 Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
-      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the PC'], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
+      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
+      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the ' + RF.machine()], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
     ]),
     RF.checkbox('Show JavaScript errors on screen', s.debug_overlay, function (on) { send({ debug_overlay: on }); })
   ]));
@@ -2783,13 +3040,45 @@ RF.tabs.playback = function (root) {
     ])
   ]));
   root.appendChild(RF.el('section.panel', null, [
-    RF.el('h2', null, 'Programs and network'),
-    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the PC itself.'),
-    RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
-    RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
-    RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs')),
+    RF.el('h2', null, RF.machine() === 'phone' ? 'Network' : 'Programs and network'),
+    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the ' + RF.machine() + ' itself.'),
+    /* The phone app brings everything along. */
+    RF.machine() === 'phone' ? null : RF.el('div', null, [
+      RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
+      RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
+      RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs'))
+    ]),
     local ? RF.checkbox('Answer devices outside the home network. There is no password, so anyone who finds the address can use Rustflix.', s.remote_access, function (on) { send({ remote_access: on }); }) : null
   ]));
+};
+
+/* FFmpeg is missing: what it is for, and how to get it. */
+RF.converter = function () {
+  var s = RF.settings, words = RF.el('p'), box = RF.el('div.btns');
+  function say(text) { RF.clear(words).appendChild(document.createTextNode(text)); }
+  function wait() {
+    say('Installing FFmpeg. This takes a few minutes, and you can go on using Rustflix.');
+    RF.clear(box).appendChild(RF.el('div.spin.left'));
+    setTimeout(RF.live(function () {
+      RF.loadSettings(RF.live(function () {
+        if (RF.settings.ffmpeg === 'installing') { wait(); return; }
+        RF.toast(RF.settings.ffmpeg === 'ready' ? 'FFmpeg is ready' : 'FFmpeg was not installed');
+        RF.render();
+      }));
+    }), 2500);
+  }
+  function ask() {
+    say((s.ffmpeg === 'failed' ? 'That did not work: ' + s.ffmpeg_problem + ' ' : '') + 'Some videos play only on newer devices. With the free program FFmpeg, Rustflix converts them while you watch. ' +
+      (!s.can_install_ffmpeg ? 'Get it from ffmpeg.org and start Rustflix again.' : s.on_this_pc ? 'The download is about 100 MB.' : 'Open this page on the PC to install it with one click.'));
+    RF.clear(box);
+    if (s.can_install_ffmpeg && s.on_this_pc) {
+      box.appendChild(RF.el('button.btn.main', { type: 'button', onclick: function () {
+        RF.post('/api/ffmpeg/install', {}, function (error) { if (error) { RF.toast(error.message); } else { wait(); } });
+      } }, s.ffmpeg === 'failed' ? 'Try again' : 'Install FFmpeg'));
+    }
+  }
+  if (s.ffmpeg === 'installing') { wait(); } else { ask(); }
+  return RF.el('section.panel', null, [RF.el('h2', null, 'FFmpeg is missing'), words, box]);
 };
 
 /* ---- Diagnostics ---- */
@@ -2799,7 +3088,7 @@ RF.tabs.diagnostics = function (root) {
     var table = RF.el('table.kv'), rows, video = document.createElement('video'), i;
     if (error) { root.appendChild(RF.failure(error)); return; }
     rows = [
-      ['Rustflix', d.version], ['Address for the iPad', d.lan_url || 'The PC is not on a network'],
+      ['Rustflix', d.version], ['Address for other devices', d.lan_url || 'Not on a network'],
       ['FFmpeg', d.ffmpeg ? d.ffmpeg_version + ', ' + d.ffmpeg : 'Not found'], ['Converts with', d.encoder + ' at ' + d.encoder_speed + '× real time, up to ' + d.transcode_height + 'p'],
       ['Headless sniffer', d.browser || 'No Chrome, Edge or Brave found'], ['Conversions running', d.running_transcodes], ['Cache', d.cache_mb + ' MB'],
       ['This browser', d.your_browser], ['Screen', window.innerWidth + ' × ' + window.innerHeight + ', scale ' + (window.devicePixelRatio || 1)],

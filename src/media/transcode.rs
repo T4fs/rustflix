@@ -26,6 +26,8 @@ pub const IDLE_LIMIT: Duration = Duration::from_secs(45);
 /// Stopped sessions stay resumable this long, so a paused film continues where it was.
 const REMEMBER: Duration = Duration::from_secs(6 * 3600);
 const MAX_RUNNING: usize = 2;
+/// The software encoder every FFmpeg for a PC has. The one in the phone app has none, so there nothing is left to try.
+const HAS_SOFTWARE: bool = !cfg!(target_os = "android");
 /// A session idle for this long gives up its slot when another device needs one.
 const EVICT_IDLE: Duration = Duration::from_secs(12);
 /// Waiting is cheaper than restarting when the wanted segment is at most this far ahead.
@@ -123,7 +125,7 @@ pub fn build_args(tools: &Tools, software: bool, options: &[OsString], input: &O
     let add = |a: &mut Vec<OsString>, list: &[&str]| a.extend(list.iter().map(OsString::from));
 
     add(&mut a, &["-nostdin", "-hide_banner", "-loglevel", "warning", "-y"]);
-    if !software && uses_gpu_decoder(p) {
+    if !software && uses_gpu_decoder(p) && encoder != "h264_mediacodec" {
         add(&mut a, &["-hwaccel", "auto"]);
     }
     if tools.readrate && !p.live {
@@ -149,7 +151,8 @@ pub fn build_args(tools: &Tools, software: bool, options: &[OsString], input: &O
     if p.hdr && tools.tonemap {
         filters.push("zscale=t=linear:npl=100,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv".into());
     }
-    filters.push(if encoder == "h264_qsv" { "format=nv12".into() } else { "format=yuv420p".into() });
+    let nv12 = matches!(encoder, "h264_qsv" | "h264_mediacodec");
+    filters.push(if nv12 { "format=nv12".into() } else { "format=yuv420p".into() });
     add(&mut a, &["-vf", &filters.join(",")]);
 
     let shown = if p.source_height == 0 { p.max_height } else { p.max_height.min(p.source_height) };
@@ -158,17 +161,24 @@ pub fn build_args(tools: &Tools, software: bool, options: &[OsString], input: &O
         481..=720 => ("4M", "8M"),
         _ => ("7M", "14M"),
     };
-    add(&mut a, &["-c:v", encoder, "-profile:v", "high", "-level", "4.1"]);
+    add(&mut a, &["-c:v", encoder]);
+    if encoder != "h264_mediacodec" {
+        add(&mut a, &["-profile:v", "high", "-level", "4.1"]);
+    }
     match encoder {
+        // Not every phone accepts a profile, and what the chips choose by themselves plays everywhere.
+        "h264_mediacodec" => add(&mut a, &["-b:v", rate, "-bitrate_mode", "vbr"]),
         "h264_nvenc" => add(&mut a, &["-preset", "p4", "-rc", "vbr", "-cq", "24", "-b:v", "0", "-forced-idr", "1"]),
         "h264_qsv" => add(&mut a, &["-preset", "veryfast", "-b:v", rate, "-forced_idr", "1"]),
         "h264_amf" => add(&mut a, &["-quality", "speed", "-rc", "vbr_peak", "-b:v", rate, "-forced_idr", "1"]),
         // `ultrafast` switches off what separates High from Baseline; these two bring it back at little cost.
         _ => add(&mut a, &["-pix_fmt", "yuv420p", "-preset", "ultrafast", "-crf", "22", "-x264-params", "cabac=1:8x8dct=1"]),
     }
-    add(&mut a, &["-maxrate", rate, "-bufsize", buffer]);
-    if encoder == "h264_qsv" {
-        // Quick Sync may ignore forced keyframes; a fixed distance keeps segments aligned.
+    if encoder != "h264_mediacodec" {
+        add(&mut a, &["-maxrate", rate, "-bufsize", buffer]);
+    }
+    if nv12 {
+        // Quick Sync and phones may ignore forced keyframes; a fixed distance keeps segments aligned.
         let fps = output_fps(p.fps).unwrap_or(if p.fps > 0.0 { p.fps } else { 25.0 });
         add(&mut a, &["-g", &format!("{:.0}", (fps * f64::from(SEGMENT_SECS)).ceil())]);
     }
@@ -224,7 +234,7 @@ impl Session {
         self.runs += 1;
         let dir = self.dir.join(format!("r{}", self.runs));
         std::fs::create_dir_all(&dir)?;
-        let software = self.software || (tools.encoder == "libx264" && !uses_gpu_decoder(&self.job.params));
+        let software = HAS_SOFTWARE && (self.software || (tools.encoder == "libx264" && !uses_gpu_decoder(&self.job.params)));
         let args = build_args(tools, software, &self.job.options, &self.job.input, &self.job.params, start, &dir);
         let log = std::fs::File::create(dir.join("ffmpeg.log"))?;
         let child = ffmpeg::command(ffmpeg)
@@ -237,7 +247,7 @@ impl Session {
         info!("Transcoding {} from segment {start} with {encoder}", self.job.label);
         self.dirs.insert(0, dir.clone());
         self.pruned_to = self.pruned_to.min(start);
-        self.run = Some(Run { child, start, dir, software });
+        self.run = Some(Run { child, start, dir, software: software || !HAS_SOFTWARE });
         Ok(())
     }
 
@@ -297,7 +307,7 @@ fn free_slot(map: &mut HashMap<String, Session>, wanted: &str) -> Result<()> {
             s.stop();
             Ok(())
         }
-        None => Err(AppError::Busy("The PC is already converting two videos. Stop one and try again.".into())),
+        None => Err(AppError::Busy(format!("The {} is already converting two videos. Stop one and try again.", crate::MACHINE))),
     }
 }
 
@@ -441,7 +451,7 @@ impl Transcoder {
                 }
             }
             if Instant::now() > deadline {
-                return Err(AppError::Upstream("The PC could not convert this part in time".into()));
+                return Err(AppError::Upstream(format!("The {} could not convert this part in time", crate::MACHINE)));
             }
             tokio::time::sleep(Duration::from_millis(80)).await;
         }
@@ -516,6 +526,14 @@ mod tests {
         }
         assert!(!a.contains("-ss "));
         assert!(!a.contains("-hwaccel"));
+    }
+
+    #[test]
+    fn phones_encode_with_their_chip() {
+        let tools = Tools { encoder: "h264_mediacodec".into(), ..Tools::default() };
+        let a = joined(&tools, false, &Params { source_height: 2160, ..params() }, 3);
+        assert!(a.contains("format=nv12 -c:v h264_mediacodec -b:v 4M -bitrate_mode vbr -g 120"), "{a}");
+        assert!(!a.contains("-profile:v") && !a.contains("-hwaccel") && !a.contains("libx264") && !a.contains("-maxrate"), "{a}");
     }
 
     #[test]

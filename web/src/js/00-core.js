@@ -17,7 +17,10 @@ RF.outlines = {
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   tv: 'M3.5 8h17v11h-17zM8 3.5L12 8l4-4.5',
   spark: 'M12 3.5l2.4 6.1 6.1 2.4-6.1 2.4L12 20.5l-2.4-6.1L3.5 12l6.1-2.4z',
-  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z'
+  mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z',
+  folder: 'M3.5 6h6l2 2.5h9V19h-17z',
+  globe: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17',
+  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5'
 };
 
 RF.icon = function (name) {
@@ -98,12 +101,15 @@ RF.request = function (method, url, body, done) {
       finish({ code: (data && data.error) || 'http', message: (data && data.message) || ('The server answered with error ' + xhr.status) });
     }
   };
-  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix on the PC cannot be reached. Is it still running?' }); };
+  xhr.onerror = function () { finish({ code: 'offline', message: 'Rustflix cannot be reached. Is it still running on the ' + RF.machine() + '?' }); };
   xhr.ontimeout = function () { finish({ code: 'timeout', message: 'This took too long. Try again.' }); };
   xhr.onabort = function () { finished = true; };
   xhr.send(body ? JSON.stringify(body) : null);
   return xhr;
 };
+
+/* What Rustflix runs on, for texts: a PC or a phone. */
+RF.machine = function () { return (RF.settings && RF.settings.machine) || 'PC'; };
 
 RF.get = function (url, params, done) { return RF.request('GET', url + RF.query(params || {}), null, done); };
 RF.post = function (url, body, done) { return RF.request('POST', url, body || {}, done); };
@@ -179,6 +185,7 @@ RF.render = function () {
   RF.visit = (RF.visit || 0) + 1;
   RF.clear(root);
   root.className = 'page';
+  document.body.setAttribute('data-page', page === RF.pages.home ? 'home' : route.name);
   document.title = 'Rustflix';
   RF.light('');
   RF.nav(route);
@@ -194,9 +201,16 @@ RF.live = function (fn) {
   };
 };
 
+/* Every entry of the history knows how many pages of Rustflix lie before it. */
+RF.depth = function () { return (history.state && history.state.depth) || 0; };
+
 RF.go = function (path, replace) {
-  if (replace) { history.replaceState(null, '', path); } else { history.pushState(null, '', path); }
+  if (replace) { history.replaceState(history.state, '', path); } else { history.pushState({ depth: RF.depth() + 1 }, '', path); }
   RF.render();
+};
+
+RF.back = function () {
+  if (RF.depth()) { history.back(); } else { RF.go('/', true); }
 };
 
 RF.link = function (spec, path, attrs, children) {

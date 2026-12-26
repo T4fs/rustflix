@@ -14,6 +14,8 @@ pub struct Config {
     /// Images, thumbnails and temporary HLS segments (can be deleted at any time).
     pub cache_dir: PathBuf,
     pub mdns: bool,
+    /// Where the folder picker starts. Empty means the usual places of this system. The phone app names its storage here.
+    pub folders: Vec<PathBuf>,
 }
 
 /// Parses `KEY=VALUE` lines; `#` starts a comment line and surrounding quotes are dropped.
@@ -28,8 +30,18 @@ pub fn parse_env_file(text: &str) -> HashMap<String, String> {
 
 impl Config {
     pub fn load() -> Self {
-        let file = std::fs::read_to_string("rustflix.env").map(|t| parse_env_file(&t)).unwrap_or_default();
-        Self::from_lookup(|key| std::env::var(key).ok().or_else(|| file.get(key).cloned()))
+        Self::load_from(&[PathBuf::from("rustflix.env")], "data".into())
+    }
+
+    /// For an app that is started with a double click: the settings file may also lie beside the program, and without one
+    /// the data goes to `home`.
+    pub fn load_from(files: &[PathBuf], home: PathBuf) -> Self {
+        let file = files.iter().find_map(|f| std::fs::read_to_string(f).ok()).map(|t| parse_env_file(&t)).unwrap_or_default();
+        let home = home.to_string_lossy().into_owned();
+        Self::from_lookup(|key| {
+            let set = std::env::var(key).ok().or_else(|| file.get(key).cloned());
+            set.or_else(|| (key == "RUSTFLIX_DATA_DIR").then(|| home.clone()))
+        })
     }
 
     fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
@@ -41,6 +53,7 @@ impl Config {
             port: get("RUSTFLIX_PORT").and_then(|p| p.parse().ok()).unwrap_or(8080),
             data_dir,
             cache_dir,
+            folders: get("RUSTFLIX_FOLDERS").map(|f| std::env::split_paths(&f).collect()).unwrap_or_default(),
             mdns: get("RUSTFLIX_MDNS").is_none_or(|v| !matches!(v.to_lowercase().as_str(), "0" | "false" | "off")),
         }
     }

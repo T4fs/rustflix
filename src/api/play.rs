@@ -136,9 +136,9 @@ async fn playable(app: &App, source: &str, s: ResolvedStream) -> Option<Playable
         Location::Url(u) => {
             let path = u.split(['?', '#']).next().unwrap_or(u).to_ascii_lowercase();
             if s.kind == StreamKind::Dash {
-                reason = Some("DASH streams do not play on the iPad 4".into());
+                reason = Some("DASH streams do not play on every device".into());
             } else if s.kind == StreamKind::File && [".mkv", ".webm", ".avi", ".ts"].iter().any(|e| path.ends_with(e)) {
-                reason = Some("This file format does not play on the iPad 4".into());
+                reason = Some("This file format does not play on every device".into());
                 direct_ok = false;
             }
         }

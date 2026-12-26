@@ -15,13 +15,16 @@ use std::{
 };
 use tokio::process::Command;
 
+/// H.264 encoders worth trying, the most dependable first. On a phone FFmpeg uses the encoder chip through Android.
+pub const ENCODERS: &[&str] = if cfg!(target_os = "android") { &["h264_mediacodec"] } else { &["libx264", "h264_nvenc", "h264_qsv", "h264_amf"] };
+
 /// What was found on this PC at startup (or after the paths were changed in Settings).
 #[derive(Debug, Clone, Default)]
 pub struct Tools {
     pub ffmpeg: Option<PathBuf>,
     pub ffprobe: Option<PathBuf>,
     pub ffmpeg_version: Option<String>,
-    /// `h264_nvenc`, `h264_qsv`, `h264_amf` or `libx264`, whichever is fastest here.
+    /// The one of [`ENCODERS`] that is fastest here.
     pub encoder: String,
     /// How many times faster than playback that encoder handles 1080p.
     pub speed: f64,
@@ -67,13 +70,36 @@ pub fn tail(stderr: &str) -> String {
     words.collect::<Vec<_>>().join(" ").chars().take(200).collect()
 }
 
+/// A program named by an environment variable, as the phone app does, or found where such programs usually are.
+fn find_tool(name: &str) -> Option<PathBuf> {
+    let named = std::env::var_os(format!("RUSTFLIX_{}", name.to_uppercase())).map(PathBuf::from).filter(|p| p.is_file());
+    named.or_else(|| find_in_path(name)).or_else(|| installed_by_winget(name))
+}
+
+/// Where winget puts FFmpeg. A program that was already running then does not see the changed `PATH`.
+#[cfg(windows)]
+fn installed_by_winget(name: &str) -> Option<PathBuf> {
+    let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Microsoft\WinGet");
+    let file = format!("{name}.exe");
+    let link = root.join("Links").join(&file);
+    if link.is_file() {
+        return Some(link);
+    }
+    let folders = |dir: &Path| -> Vec<PathBuf> { std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect() };
+    let packages = folders(&root.join("Packages")).into_iter().filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains("FFmpeg")));
+    packages.flat_map(|p| folders(&p)).map(|p| p.join("bin").join(&file)).find(|p| p.is_file())
+}
+
+#[cfg(not(windows))]
+fn installed_by_winget(_: &str) -> Option<PathBuf> {
+    None
+}
+
 impl Tools {
-    pub async fn detect(ffmpeg_override: Option<&str>, browser: Option<PathBuf>) -> Self {
-        let ffmpeg = ffmpeg_override
-            .map(PathBuf::from)
-            .filter(|p| p.is_file())
-            .or_else(|| find_in_path("ffmpeg"));
-        let mut tools = Self { browser, encoder: "libx264".into(), ..Self::default() };
+    /// Looks for the programs. What FFmpeg can do is measured later, see [`Tools::measure`].
+    pub async fn find(ffmpeg_override: Option<&str>, browser: Option<PathBuf>) -> Self {
+        let ffmpeg = ffmpeg_override.map(PathBuf::from).filter(|p| p.is_file()).or_else(|| find_tool("ffmpeg"));
+        let mut tools = Self { browser, encoder: ENCODERS[0].into(), ..Self::default() };
         let Some(ffmpeg) = ffmpeg else { return tools };
         let Ok(out) = run(&ffmpeg, &args(["-hide_banner", "-version"]), Duration::from_secs(20)).await else {
             return tools;
@@ -81,8 +107,14 @@ impl Tools {
         let text = String::from_utf8_lossy(&out.stdout);
         tools.ffmpeg_version = text.split_whitespace().nth(2).map(|v| v.chars().take(24).collect());
         let sibling = ffmpeg.with_file_name(format!("ffprobe{}", std::env::consts::EXE_SUFFIX));
-        tools.ffprobe = if sibling.is_file() { Some(sibling) } else { find_in_path("ffprobe") };
+        tools.ffprobe = if sibling.is_file() { Some(sibling) } else { find_tool("ffprobe") };
+        tools.ffmpeg = Some(ffmpeg);
+        tools
+    }
 
+    pub async fn measure(self) -> Self {
+        let mut tools = self;
+        let Some(ffmpeg) = tools.ffmpeg.clone() else { return tools };
         let probe = |before: &[&str], source: &str, extra: &[&str]| {
             let mut a = args(["-nostdin", "-hide_banner", "-loglevel", "error"]);
             a.extend(before.iter().map(OsString::from));
@@ -103,9 +135,12 @@ impl Tools {
         // one at a time, with two seconds of moving 1080p.
         const SECONDS: f64 = 2.0;
         let mut best = 0.0;
-        for encoder in ["libx264", "h264_nvenc", "h264_qsv", "h264_amf"] {
-            let pix = if encoder == "h264_qsv" { "nv12" } else { "yuv420p" };
-            let mut extra = vec!["-pix_fmt", pix, "-c:v", encoder, "-profile:v", "high", "-level", "4.1", "-b:v", "7M"];
+        for &encoder in ENCODERS {
+            let pix = if matches!(encoder, "h264_qsv" | "h264_mediacodec") { "nv12" } else { "yuv420p" };
+            let mut extra = vec!["-pix_fmt", pix, "-c:v", encoder, "-b:v", "7M"];
+            if encoder != "h264_mediacodec" {
+                extra.extend(["-profile:v", "high", "-level", "4.1"]);
+            }
             if encoder == "libx264" {
                 extra.extend(["-preset", "ultrafast", "-x264-params", "cabac=1:8x8dct=1"]);
             }
@@ -120,7 +155,6 @@ impl Tools {
             }
         }
         tools.speed = best;
-        tools.ffmpeg = Some(ffmpeg);
         tools
     }
 }
@@ -205,32 +239,32 @@ impl Probe {
                 "matroska" => "MKV".to_string(),
                 other => other.to_uppercase(),
             };
-            return Some(format!("{name} files do not play on the iPad 4"));
+            return Some(format!("{name} files do not play on every device"));
         }
         match self.video_codec.as_deref() {
             None => return Some("No video track found".into()),
             Some("h264") => {}
-            Some(other) => return Some(format!("{} video does not play on the iPad 4", other.to_uppercase())),
+            Some(other) => return Some(format!("{} video does not play on every device", other.to_uppercase())),
         }
         if !self.pix_fmt.is_empty() && !matches!(self.pix_fmt.as_str(), "yuv420p" | "yuvj420p") {
-            return Some("10-bit or 4:4:4 video does not play on the iPad 4".into());
+            return Some("10-bit or 4:4:4 video does not play on every device".into());
         }
         if self.width.min(self.height) > 1088 || self.width.max(self.height) > 1920 {
             return Some("The picture is larger than 1080p".into());
         }
         if self.level > 41 {
-            return Some(format!("H.264 level {:.1} is above the iPad 4 limit of 4.1", self.level as f64 / 10.0));
+            return Some(format!("H.264 level {:.1} is above the limit of older devices (4.1)", self.level as f64 / 10.0));
         }
         if self.fps > 31.0 && self.height > 720 {
-            return Some("1080p above 30 frames per second is too much for the iPad 4".into());
+            return Some("1080p above 30 frames per second is too much for older devices".into());
         }
         // Only the default track matters: it is the one Safari plays.
         let audio = self.audio.iter().find(|t| t.default).or(self.audio.first());
         match audio {
             Some(a) if !matches!(a.codec.as_str(), "aac" | "mp3") => {
-                Some(format!("{} sound does not play on the iPad 4", a.codec.to_uppercase()))
+                Some(format!("{} sound does not play on every device", a.codec.to_uppercase()))
             }
-            Some(a) if a.channels > 2 => Some("Surround sound is converted to stereo for the iPad 4".into()),
+            Some(a) if a.channels > 2 => Some("Surround sound does not play on every device".into()),
             _ => None,
         }
     }
@@ -259,7 +293,11 @@ pub fn input_for(app: &App, stream: &Stream) -> (Vec<OsString>, OsString) {
 }
 
 pub fn missing() -> AppError {
-    AppError::Unsupported("FFmpeg was not found on the PC. Install it or set its path in Settings → Playback.".into())
+    AppError::Unsupported(if cfg!(target_os = "android") {
+        "The converter of this app does not run on this phone".into()
+    } else {
+        "This video has to be converted, and that needs FFmpeg. Settings → Playback shows how to get it.".to_string()
+    })
 }
 
 async fn probe_stream(app: &App, stream: &Stream) -> Result<Probe> {
@@ -416,7 +454,7 @@ mod tests {
             (Probe { level: 51, ..good() }, "5.1"),
             (Probe { fps: 59.94, ..good() }, "30 frames"),
             (Probe { audio: track("opus", 2), ..good() }, "OPUS"),
-            (Probe { audio: track("aac", 6), ..good() }, "stereo"),
+            (Probe { audio: track("aac", 6), ..good() }, "Surround"),
         ] {
             let why = p.ipad_problem(true).expect(word);
             assert!(why.contains(word), "{why}");

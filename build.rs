@@ -11,4 +11,48 @@ fn main() {
         let from = Path::new("web/dist").join(file);
         fs::copy(&from, Path::new(&to).join(file)).unwrap_or_else(|e| panic!("{}: {e}. Run `node web/build.js` first.", from.display()));
     }
+    #[cfg(feature = "desktop")]
+    describe_app(Path::new(&to));
+}
+
+/// Icon, version and requirements of the Windows app, as Windows shows them for the file.
+#[cfg(feature = "desktop")]
+fn describe_app(to: &Path) {
+    if env::var("CARGO_CFG_WINDOWS").is_err() {
+        return;
+    }
+    let version = env::var("CARGO_PKG_VERSION").expect("Cargo sets the version");
+    let numbers = format!("{},0", version.replace('.', ","));
+    let assets = fs::canonicalize("assets").expect("assets").to_string_lossy().trim_start_matches(r"\\?\").replace('\\', "/");
+    let text = format!(
+        r#"1 ICON "{assets}/app.ico"
+1 24 "{assets}/app.manifest"
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "Rustflix"
+      VALUE "ProductName", "Rustflix"
+      VALUE "FileVersion", "{version}"
+      VALUE "ProductVersion", "{version}"
+      VALUE "OriginalFilename", "Rustflix.exe"
+      VALUE "LegalCopyright", "MIT License"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+"#
+    );
+    println!("cargo:rerun-if-changed=assets");
+    let file = to.join("app.rc");
+    fs::write(&file, text).expect("write app.rc");
+    embed_resource::compile_for(&file, ["rustflix-desktop"], embed_resource::NONE).manifest_required().expect("app.rc");
 }

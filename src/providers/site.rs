@@ -769,7 +769,7 @@ impl MediaProvider for SiteProvider {
         if streams.is_empty() {
             return Err(problem.unwrap_or_else(|| {
                 AppError::Upstream(if self.fetcher.app.tools().browser.is_none() {
-                    "No stream found in the page. It may need the headless sniffer, but no Chrome, Edge or Brave was found on the PC.".into()
+                    crate::sniffer::no_browser("No stream was found in the page.")
                 } else {
                     "No playable stream was found on this page".into()
                 })

@@ -1,4 +1,4 @@
-/* Settings: Connections, Local Folders, Playback & iPad 4, Diagnostics. */
+/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. */
 
 RF.loadSettings = function (done) {
   RF.get('/api/settings', null, function (error, data) {
@@ -13,12 +13,14 @@ RF.loadSettings = function (done) {
 
 RF.pages.settings = function (root, route) {
   var tab = route.parts[1] || 'connections';
-  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['playback', 'Playback & iPad 4'], ['diagnostics', 'Diagnostics']];
+  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['devices', 'Devices'], ['playback', 'Playback'], ['diagnostics', 'Diagnostics']];
   var body = RF.el('div'), bar = RF.el('div.subtabs'), i;
   for (i = 0; i < tabs.length; i++) {
     bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, tabs[i][1]));
   }
   root.appendChild(RF.el('div.wrap', { style: 'max-width:1000px' }, [RF.el('h1.title', null, 'Settings'), bar, body]));
+  /* On a phone the row of tabs is wider than the screen. */
+  if (bar.querySelector('.on')) { bar.scrollLeft = bar.querySelector('.on').offsetLeft - 60; }
   body.appendChild(RF.loading());
   RF.loadSettings(RF.live(function (error) {
     RF.clear(body);
@@ -96,7 +98,7 @@ RF.tabs.connections = function (root) {
     return RF.el('section.panel', null, [
       RF.el('h2', null, 'Add external sources at your own risk'),
       RF.el('p', null, 'Rustflix comes without any content, websites or streams. Websites and APIs you connect are your own choice and responsibility: only add sources you are allowed to use.'),
-      RF.el('p', null, 'All requests are made by this PC, from your internet connection. Local folders do not need this step.'),
+      RF.el('p', null, 'All requests are made by this ' + RF.machine() + ', from your internet connection. Local folders do not need this step.'),
       ok, RF.el('div', { style: 'margin-top:12px' }, button)
     ]);
   }
@@ -104,7 +106,7 @@ RF.tabs.connections = function (root) {
   function head() {
     RF.clear(top);
     if (!RF.settings.risk_accepted) { top.appendChild(gate()); return; }
-    top.appendChild(RF.el('div.btns', null, [
+    top.appendChild(RF.el('div.btns.two', null, [
       RF.el('button.btn.main', { type: 'button', onclick: add }, [RF.icon('plus'), 'Add Connection']),
       RF.el('button.btn', { type: 'button', onclick: importForm }, 'Import blueprint')
     ]));
@@ -129,7 +131,7 @@ RF.tabs.connections = function (root) {
   function row(c) {
     var names = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
     var pill = RF.el('div', null, health(c.last_status));
-    var enabled = RF.checkbox('On', c.enabled, function (on) {
+    var enabled = RF.checkbox(' ', c.enabled, function (on) {
       RF.request('PUT', '/api/connections/' + c.id, { enabled: on }, function (error) { RF.toast(error ? error.message : c.name + (on ? ' is on' : ' is off')); });
     });
     var test = RF.el('button.btn.small', { type: 'button' }, 'Re-test');
@@ -141,10 +143,12 @@ RF.tabs.connections = function (root) {
         });
       });
     };
+    enabled.className += ' switch';
+    enabled.box.setAttribute('aria-label', c.name + ' is on');
     return RF.el('section.panel', null, [
       RF.el('div.conn', null, [
         RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (names[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
-        RF.el('div', { style: 'margin-right:14px' }, enabled),
+        enabled,
         RF.el('div.btns', null, [
           test,
           RF.el('button.btn.small', { type: 'button', onclick: function () { editor({ id: c.id, kind: c.kind, name: c.name, blueprint: c.blueprint, notes: [] }); window.scrollTo(0, 0); } }, 'Edit'),
@@ -341,32 +345,36 @@ RF.tabs.connections = function (root) {
 /* ---- Local folders ---- */
 
 RF.tabs.folders = function (root) {
-  var path = RF.el('input.input', { type: 'text', placeholder: 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  var local = RF.settings.on_this_pc, machine = RF.machine();
+  var path = RF.el('input.input', { type: 'text', placeholder: machine === 'phone' ? '/storage/emulated/0/Movies' : 'D:\\Videos\\Movies', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
   var name = RF.el('input.input', { type: 'text', maxlength: '60', placeholder: 'Folder name' });
   var type = 'movie', list = RF.el('div'), picker = RF.el('div');
   var button = RF.el('button.btn.main', { type: 'submit' }, 'Add folder');
   var form = RF.el('form', null, [
-    RF.field('Folder on the PC', path, RF.settings.on_this_pc ? '' : 'Type the full path. Browsing folders works only on the PC itself.'),
     picker,
+    RF.field('Folder on the ' + machine, path, local ? '' : 'Type the full path. Browsing folders works only on the ' + machine + ' itself.'),
     RF.el('div.half', null, [
       RF.el('div', null, RF.field('Contains', RF.select('Contains', [['movie', 'Movies'], ['tv', 'TV Shows'], ['anime', 'Anime']], type, function (v) { type = v; }))),
       RF.el('div', null, RF.field('Name (optional)', name))
     ]),
-    RF.el('div.btns', null, [button, RF.settings.on_this_pc ? RF.el('button.btn', { type: 'button', onclick: function () { browse(path.value); } }, 'Browse…') : null])
+    RF.el('div.btns', null, button)
   ]);
 
+  /* The folders inside `at`; '' is where browsing starts. A tap opens one and chooses it at the same time. */
   function browse(at) {
-    RF.get('/api/folders', { path: at }, function (error, data) {
+    RF.get('/api/folders', { path: at }, RF.live(function (error, data) {
       var box = RF.el('div.pick');
+      function row(label, icon, go) { return RF.el('button', { type: 'button', onclick: function () { browse(go); } }, [RF.icon(icon), RF.el('span', null, label)]); }
       if (error) {
         if (at) { browse(''); } else { RF.toast(error.message); }
         return;
       }
       path.value = data.path;
-      if (data.parent !== null) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(data.parent); } }, '‹ Back')); }
-      data.folders.forEach(function (f) { box.appendChild(RF.el('button', { type: 'button', onclick: function () { browse(f); } }, f.replace(/[\\\/]$/, '').split(/[\\\/]/).pop() || f)); });
+      if (data.parent !== null) { box.appendChild(row('Back', 'left', data.parent)); }
+      data.folders.forEach(function (f) { box.appendChild(row(f.name, 'folder', f.path)); });
+      if (at && !data.folders.length) { box.appendChild(RF.el('p.muted', null, 'No folders in here. Add this one below.')); }
       RF.clear(picker).appendChild(box);
-    });
+    }));
   }
 
   function draw() {
@@ -402,16 +410,69 @@ RF.tabs.folders = function (root) {
         done();
         if (error) { RF.toast(error.message); return; }
         RF.toast(l.item_count + ' videos found in ' + l.name);
-        path.value = '';
         name.value = '';
-        RF.clear(picker);
+        if (local) { browse(''); } else { path.value = ''; }
         draw();
       });
     });
   };
-  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are read from the PC and never changed. Names like "Show S01E02" become series.'), form]));
+  root.appendChild(RF.el('section.panel', null, [RF.el('h2', null, 'Add a folder'), RF.el('p', null, 'Videos are only read, never changed. Names like "Show S01E02" become series.'), form]));
   root.appendChild(list);
+  if (local) {
+    /* The phone app has to ask for the videos first. */
+    window.rfVideos = RF.live(function (allowed) {
+      browse('');
+      if (!allowed) { RF.toast('Without this permission Rustflix cannot see your videos'); }
+    });
+    if (window.RustflixApp) { window.RustflixApp.askForVideos(); } else { browse(''); }
+  }
   draw();
+};
+
+/* ---- Devices: how another screen gets here ---- */
+
+RF.copy = function (text) {
+  var box = RF.el('textarea', { value: text, readonly: 'readonly', style: 'position:fixed;top:0;left:-999px' }), done = false;
+  document.body.appendChild(box);
+  box.focus();
+  box.setSelectionRange(0, text.length);
+  try { done = document.execCommand('copy'); } catch (e) { /* then it can still be typed */ }
+  document.body.removeChild(box);
+  RF.toast(done ? 'Address copied' : text);
+};
+
+RF.tabs.devices = function (root) {
+  var s = RF.settings, url = s.lan_url, phone = RF.machine() === 'phone', step = 0;
+  function line(title, text) {
+    step++;
+    return RF.el('li', null, [RF.el('i', null, step), RF.el('b', null, title), RF.el('span', null, text)]);
+  }
+  if (!url) {
+    root.appendChild(RF.el('section.panel', null, [
+      RF.el('h2', null, 'No network'),
+      RF.el('p', null, phone ? 'Turn on Wi-Fi or the hotspot of this phone, so that other devices can reach it.' : 'This PC is not connected to a network, so other devices cannot reach it.'),
+      RF.el('button.btn.main', { type: 'button', onclick: function () { RF.render(); } }, 'Check again')
+    ]));
+    return;
+  }
+  root.appendChild(RF.el('section.panel.link', null, [
+    RF.el('div.code', { 'aria-hidden': 'true' }, RF.qr(url)),
+    RF.el('div.link-text', null, [
+      RF.el('h2', null, 'Watch on another screen'),
+      RF.el('p', null, 'Point the camera of a phone or tablet at the code, or type this address into any browser:'),
+      RF.el('div.address', null, url.replace('http://', '')),
+      RF.el('button.btn', { type: 'button', onclick: function () { RF.copy(url); } }, 'Copy address')
+    ])
+  ]));
+  root.appendChild(RF.el('section.panel', null, [
+    RF.el('h2', null, 'How it works'),
+    RF.el('ol.steps', null, [
+      line('Same network', phone ? 'The other device uses the same Wi-Fi as this phone, or the hotspot of this phone.' : 'The other device uses the same Wi-Fi or router as this PC.'),
+      line('Open the address', 'Nothing has to be installed there. Even an iPad from 2012 only needs its browser.'),
+      line('Keep it at hand', 'iPhone and iPad: Share, then Add to Home Screen. Android: the ⋮ menu, then Add to Home screen.')
+    ]),
+    RF.el('p.muted.last', null, phone ? 'Rustflix keeps running while you use other apps. A notification shows that, and stops it.' : 'Rustflix has to be running on this PC. If the address does not open elsewhere, allow Rustflix in the Windows firewall for private networks.')
+  ]));
 };
 
 /* ---- Playback ---- */
@@ -427,12 +488,13 @@ RF.tabs.playback = function (root) {
   key = RF.el('input.input', { type: 'password', autocomplete: 'off', placeholder: s.tmdb_key_set ? 'A key is saved' : 'Paste your key' });
   ffmpeg = RF.el('input.input', { type: 'text', value: s.ffmpeg_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
   browser = RF.el('input.input', { type: 'text', value: s.browser_path, disabled: !local, placeholder: 'Found automatically', spellcheck: 'false' });
+  if (s.ffmpeg && s.ffmpeg !== 'ready') { root.appendChild(RF.converter()); }
   root.appendChild(RF.el('section.panel', null, [
     RF.el('h2', null, 'Playback'),
-    RF.el('p', null, 'Automatic plays a stream directly when the iPad 4 can decode it, and lets the PC convert it otherwise.'),
+    RF.el('p', null, 'Automatic plays a stream as it is when every device can, and lets the ' + RF.machine() + ' convert it otherwise.'),
     RF.el('div.half', null, [
-      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use iPad 4 Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
-      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the PC'], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
+      RF.el('div', null, RF.field('Playback mode', RF.select('Playback mode', [['auto', 'Automatic'], ['direct', 'Always start with Direct Proxy'], ['safe', 'Always use Safe Transcode']], s.playback_mode, function (v) { send({ playback_mode: v }); }))),
+      RF.el('div', null, RF.field('Converted picture size', RF.select('Converted picture size', [['auto', 'Automatic'], ['720p', '720p, less work for the ' + RF.machine()], ['1080p', '1080p, sharper']], s.transcode_quality, function (v) { send({ transcode_quality: v }); })))
     ]),
     RF.checkbox('Show JavaScript errors on screen', s.debug_overlay, function (on) { send({ debug_overlay: on }); })
   ]));
@@ -446,13 +508,45 @@ RF.tabs.playback = function (root) {
     ])
   ]));
   root.appendChild(RF.el('section.panel', null, [
-    RF.el('h2', null, 'Programs and network'),
-    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the PC itself.'),
-    RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
-    RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
-    RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs')),
+    RF.el('h2', null, RF.machine() === 'phone' ? 'Network' : 'Programs and network'),
+    local ? null : RF.el('div.note', null, 'These can only be changed in a browser on the ' + RF.machine() + ' itself.'),
+    /* The phone app brings everything along. */
+    RF.machine() === 'phone' ? null : RF.el('div', null, [
+      RF.field('FFmpeg program', ffmpeg, 'Full path to ffmpeg. Leave empty to find it automatically.'),
+      RF.field('Browser for the headless sniffer', browser, 'Full path to Chrome, Edge, Brave or Chromium.'),
+      RF.el('div.btns', null, RF.el('button.btn', { type: 'button', disabled: !local, onclick: function () { send({ ffmpeg_path: ffmpeg.value, browser_path: browser.value }); } }, 'Save programs'))
+    ]),
     local ? RF.checkbox('Answer devices outside the home network. There is no password, so anyone who finds the address can use Rustflix.', s.remote_access, function (on) { send({ remote_access: on }); }) : null
   ]));
+};
+
+/* FFmpeg is missing: what it is for, and how to get it. */
+RF.converter = function () {
+  var s = RF.settings, words = RF.el('p'), box = RF.el('div.btns');
+  function say(text) { RF.clear(words).appendChild(document.createTextNode(text)); }
+  function wait() {
+    say('Installing FFmpeg. This takes a few minutes, and you can go on using Rustflix.');
+    RF.clear(box).appendChild(RF.el('div.spin.left'));
+    setTimeout(RF.live(function () {
+      RF.loadSettings(RF.live(function () {
+        if (RF.settings.ffmpeg === 'installing') { wait(); return; }
+        RF.toast(RF.settings.ffmpeg === 'ready' ? 'FFmpeg is ready' : 'FFmpeg was not installed');
+        RF.render();
+      }));
+    }), 2500);
+  }
+  function ask() {
+    say((s.ffmpeg === 'failed' ? 'That did not work: ' + s.ffmpeg_problem + ' ' : '') + 'Some videos play only on newer devices. With the free program FFmpeg, Rustflix converts them while you watch. ' +
+      (!s.can_install_ffmpeg ? 'Get it from ffmpeg.org and start Rustflix again.' : s.on_this_pc ? 'The download is about 100 MB.' : 'Open this page on the PC to install it with one click.'));
+    RF.clear(box);
+    if (s.can_install_ffmpeg && s.on_this_pc) {
+      box.appendChild(RF.el('button.btn.main', { type: 'button', onclick: function () {
+        RF.post('/api/ffmpeg/install', {}, function (error) { if (error) { RF.toast(error.message); } else { wait(); } });
+      } }, s.ffmpeg === 'failed' ? 'Try again' : 'Install FFmpeg'));
+    }
+  }
+  if (s.ffmpeg === 'installing') { wait(); } else { ask(); }
+  return RF.el('section.panel', null, [RF.el('h2', null, 'FFmpeg is missing'), words, box]);
 };
 
 /* ---- Diagnostics ---- */
@@ -462,7 +556,7 @@ RF.tabs.diagnostics = function (root) {
     var table = RF.el('table.kv'), rows, video = document.createElement('video'), i;
     if (error) { root.appendChild(RF.failure(error)); return; }
     rows = [
-      ['Rustflix', d.version], ['Address for the iPad', d.lan_url || 'The PC is not on a network'],
+      ['Rustflix', d.version], ['Address for other devices', d.lan_url || 'Not on a network'],
       ['FFmpeg', d.ffmpeg ? d.ffmpeg_version + ', ' + d.ffmpeg : 'Not found'], ['Converts with', d.encoder + ' at ' + d.encoder_speed + '× real time, up to ' + d.transcode_height + 'p'],
       ['Headless sniffer', d.browser || 'No Chrome, Edge or Brave found'], ['Conversions running', d.running_transcodes], ['Cache', d.cache_mb + ' MB'],
       ['This browser', d.your_browser], ['Screen', window.innerWidth + ' × ' + window.innerHeight + ', scale ' + (window.devicePixelRatio || 1)],

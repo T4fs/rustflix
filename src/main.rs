@@ -1,34 +1,11 @@
 use rustflix::{
     config::Config,
-    db::Db,
-    discovery::{self, Mdns},
-    router, spawn_reaper,
+    discovery,
+    server::{Server, StartError, tie_children_to_this_process},
     state::App,
 };
-use std::{net::SocketAddr, process::ExitCode};
-use tokio::net::TcpListener;
-use tracing::{info, warn};
+use std::process::ExitCode;
 use tracing_subscriber::EnvFilter;
-
-/// If Rustflix is killed, Windows also ends the FFmpeg and browser processes it started.
-#[cfg(windows)]
-fn tie_children_to_this_process() {
-    let tie = || -> Result<(), win32job::JobError> {
-        let mut limits = win32job::ExtendedLimitInfo::new();
-        limits.limit_kill_on_job_close();
-        let job = win32job::Job::create_with_limit_info(&limits)?;
-        job.assign_current_process()?;
-        // Closing the handle would end this process too; the system closes it at exit.
-        std::mem::forget(job);
-        Ok(())
-    };
-    if let Err(e) = tie() {
-        warn!("Child processes may survive a crash: {e}");
-    }
-}
-
-#[cfg(not(windows))]
-fn tie_children_to_this_process() {}
 
 async fn stop_signal() {
     #[cfg(windows)]
@@ -77,7 +54,7 @@ fn banner(app: &App, port: u16, mdns: bool) {
     let line = "-".repeat(58);
     println!("\n{line}\n  RUSTFLIX {}\n{line}", env!("CARGO_PKG_VERSION"));
     println!("  This PC        http://localhost:{port}");
-    println!("  iPad (Safari)  {lan}");
+    println!("  Other devices  {lan}");
     if mdns {
         println!("  mDNS           http://rustflix.local:{port}");
     }
@@ -97,40 +74,15 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<(), Box<dyn std::error::Error>> {
+async fn run() -> Result<(), StartError> {
     tie_children_to_this_process();
-    let cfg = Config::load();
-    if cfg.in_synced_folder() {
-        warn!("The data folder is inside a synced folder (OneDrive or similar). Set RUSTFLIX_DATA_DIR in rustflix.env to move it.");
-    }
-    let listener = TcpListener::bind((cfg.host.as_str(), cfg.port))
-        .await
-        .map_err(|e| format!("port {} is not available ({e}). Set RUSTFLIX_PORT to use another one", cfg.port))?;
-    let port = listener.local_addr()?.port();
-
-    // Leftovers of a previous run that did not end cleanly.
-    for dir in [cfg.hls_dir(), cfg.browser_dir(), cfg.cache_dir.join("tmp")] {
-        let _ = std::fs::remove_dir_all(dir);
-    }
-    let db = Db::open(&cfg.db_path())?;
-    let use_mdns = cfg.mdns;
-    let app = App::new(cfg, db)?;
-    app.set_port(port);
-    app.detect_tools().await;
-    spawn_reaper(&app);
-
-    let mdns = if use_mdns { discovery::lan_ip().and_then(|ip| Mdns::announce(ip, port)) } else { None };
-    banner(&app, port, mdns.is_some());
-
-    let service = router(&app).into_make_service_with_connect_info::<SocketAddr>();
-    tokio::select! {
-        r = axum::serve(listener, service) => r?,
-        () = stop_signal() => info!("Stopping"),
-    }
-    if let Some(m) = mdns {
-        m.stop();
-    }
-    app.transcoder.shutdown().await;
-    let _ = std::fs::remove_dir_all(app.cfg.hls_dir());
-    Ok(())
+    let server = Server::start(Config::load()).await?;
+    let (app, port, mdns) = (server.app.clone(), server.port, server.announced());
+    // The page is ready at once; the lines about FFmpeg wait until its speed is known.
+    println!("Rustflix is ready at http://localhost:{port}");
+    tokio::spawn(async move {
+        app.tools_measured().await;
+        banner(&app, port, mdns);
+    });
+    server.run(stop_signal()).await
 }
