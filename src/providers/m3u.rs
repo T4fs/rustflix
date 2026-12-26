@@ -158,6 +158,10 @@ impl M3uProvider {
 
 #[async_trait]
 impl MediaProvider for M3uProvider {
+    fn lists_say_all(&self) -> bool {
+        true
+    }
+
     async fn home(&self) -> Result<HomeFeed> {
         let list = self.load().await?;
         let mut shelves: Vec<Shelf> = Vec::new();

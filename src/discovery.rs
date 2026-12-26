@@ -1,8 +1,12 @@
 //! Finding the address other devices should use, and announcing `rustflix.local`.
 
-use mdns_sd::{ServiceDaemon, ServiceInfo};
-use std::net::{IpAddr, Ipv4Addr, UdpSocket};
-use tracing::warn;
+use crate::{
+    nearby::{self, Peer},
+    state::App,
+};
+use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use tracing::{debug, warn};
 
 /// The address other devices should use, or `None` without a network they could be in.
 ///
@@ -54,6 +58,42 @@ impl Mdns {
             return None;
         }
         start().inspect_err(|e| warn!("rustflix.local is not available: {e}")).ok()
+    }
+
+    /// Announces this Rustflix to the others in the network and keeps the list of them up to date.
+    pub fn meet(&self, app: &App, ip: Option<IpAddr>, port: u16) {
+        let me = nearby::own_id(app);
+        let start = || -> Result<_, mdns_sd::Error> {
+            let info = [("id", me.as_str())];
+            let host = format!("rustflix-{me}.local.");
+            let service = match ip {
+                Some(ip) if !cfg!(target_os = "android") => ServiceInfo::new(nearby::SERVICE, &me, &host, ip, port, &info[..])?,
+                _ => ServiceInfo::new(nearby::SERVICE, &me, &host, "", port, &info[..])?.enable_addr_auto(),
+            };
+            self.daemon.register(service)?;
+            self.daemon.browse(nearby::SERVICE)
+        };
+        let events = match start() {
+            Ok(e) => e,
+            Err(e) => return debug!("Other Rustflixes cannot be found: {e}"),
+        };
+        let app = app.clone();
+        tokio::spawn(async move {
+            while let Ok(event) = events.recv_async().await {
+                match event {
+                    ServiceEvent::ServiceResolved(s) => {
+                        let address = s.get_addresses_v4().into_iter().find(Ipv4Addr::is_private);
+                        if let (Some(ip), Some(id)) = (address, s.get_property_val_str("id")) {
+                            app.peers().insert(s.get_fullname().to_string(), Peer { id: id.to_string(), address: SocketAddr::new(ip.into(), s.get_port()) });
+                        }
+                    }
+                    ServiceEvent::ServiceRemoved(_, name) => {
+                        app.peers().remove(&name);
+                    }
+                    _ => {}
+                }
+            }
+        });
     }
 
     pub fn stop(&self) {

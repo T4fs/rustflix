@@ -1,6 +1,6 @@
 [package]
 name = "rustflix"
-version = "0.2.0"
+version = "1.1.0-beta"
 edition = "2024"
 license = "MIT"
 description = "Home streaming server and web-to-API bridge for old and new devices"
@@ -34,6 +34,7 @@ bytes = "1.12.2"
 chromiumoxide = { version = "0.9.1", optional = true }
 ego-tree = "0.11"
 encoding_rs = "0.8.44"
+flate2 = "1.1"
 futures = "0.3.34"
 hmac = "0.13"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }

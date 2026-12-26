@@ -2,6 +2,7 @@
 
 pub mod blueprint;
 pub mod documents;
+pub mod facts;
 pub mod inspect;
 pub mod local;
 pub mod m3u;
@@ -91,6 +92,8 @@ pub struct Card {
     pub genres: Vec<String>,
     pub source_id: String,
     pub source_name: String,
+    #[serde(skip_serializing_if = "facts::Facts::is_empty")]
+    pub facts: facts::Facts,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -214,6 +217,16 @@ pub trait MediaProvider: Send + Sync {
     }
 
     fn media_types(&self) -> Vec<MediaType>;
+
+    /// Whether the page of a title can only be read with a whole browser. Those are not read ahead.
+    fn needs_browser(&self) -> bool {
+        false
+    }
+
+    /// Whether the lists already say everything there is to know about a title, so that its page need not be read.
+    fn lists_say_all(&self) -> bool {
+        false
+    }
 }
 
 pub fn sort_cards(items: &mut [Card], sort: Option<&str>) {

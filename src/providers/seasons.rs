@@ -162,10 +162,11 @@ pub fn seasons(current: &Card, found: &[Card]) -> Vec<SeasonEntry> {
     if name.is_empty() {
         return Vec::new();
     }
-    // The list page often knows the year and a smaller picture that the title page lacks.
+    // The list often has a smaller picture than the title page. Its year also comes first: the other parts are only known
+    // from there, and years are compared below.
     let twin = found.iter().find(|c| c.id == current.id);
     let mut here = current.clone();
-    here.year = here.year.or(twin.and_then(|t| t.year));
+    here.year = twin.and_then(|t| t.year).or(here.year);
     here.poster = twin.and_then(|t| t.poster.clone()).or(here.poster);
 
     let mut ids = HashSet::from([here.id.clone()]);

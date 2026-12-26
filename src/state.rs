@@ -4,11 +4,13 @@ use crate::{
     config::Config,
     db::Db,
     error::Result,
+    learn::Reader,
     media::{
         ffmpeg::{ENCODERS, Tools},
         install::Install,
         transcode::Transcoder,
     },
+    nearby::Peers,
     net::HttpPool,
     proxy::{fetch, image::Signer, registry::Registry},
     providers::ProviderCache,
@@ -20,7 +22,7 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     ops::Deref,
     sync::{
-        Arc, Mutex, PoisonError, RwLock,
+        Arc, Mutex, MutexGuard, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU16, Ordering},
     },
     time::{Duration, Instant},
@@ -45,6 +47,10 @@ pub struct Inner {
     /// Work already under way, so a page that asks again does not start it twice.
     in_flight: Mutex<HashSet<String>>,
     client_log: Mutex<VecDeque<String>>,
+    /// When somebody last asked for a page.
+    used: Mutex<Instant>,
+    reader: Mutex<Reader>,
+    peers: Mutex<Peers>,
 }
 
 #[derive(Clone)]
@@ -111,6 +117,9 @@ impl App {
             remote_access: AtomicBool::new(remote),
             in_flight: Mutex::default(),
             client_log: Mutex::default(),
+            used: Mutex::new(Instant::now()),
+            reader: Mutex::default(),
+            peers: Mutex::default(),
         })))
     }
 
@@ -167,6 +176,25 @@ impl App {
 
     pub fn set_remote_access(&self, on: bool) {
         self.remote_access.store(on, Ordering::Relaxed);
+    }
+
+    /// Somebody is using Rustflix right now.
+    pub fn touch(&self) {
+        *self.used.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+    }
+
+    /// How long nobody has asked for a page.
+    pub fn idle(&self) -> Duration {
+        self.used.lock().unwrap_or_else(PoisonError::into_inner).elapsed()
+    }
+
+    pub fn reader(&self) -> MutexGuard<'_, Reader> {
+        self.reader.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Every other Rustflix heard of in this network.
+    pub fn peers(&self) -> MutexGuard<'_, Peers> {
+        self.peers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Claims a piece of work; `false` means someone else is doing it. Pair with [`App::end`].

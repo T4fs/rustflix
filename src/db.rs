@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS connections (
     priority INTEGER NOT NULL DEFAULT 0,
     last_status TEXT,
     last_checked_at INTEGER,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    shared INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS local_libraries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,8 +57,24 @@ CREATE TABLE IF NOT EXISTS local_meta (
     meta_json TEXT NOT NULL,
     PRIMARY KEY (library_id, group_key)
 );
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    avatar TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+INSERT INTO profiles (id, name, avatar, created_at) SELECT 1, 'Me', 'star', 0 WHERE NOT EXISTS (SELECT 1 FROM profiles);
+";
+
+/// What belongs to one person.
+const PERSONAL: &str = "
 CREATE TABLE IF NOT EXISTS watch_progress (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     source_id TEXT NOT NULL,
     item_id TEXT NOT NULL,
     episode_id TEXT NOT NULL DEFAULT '',
@@ -71,10 +88,11 @@ CREATE TABLE IF NOT EXISTS watch_progress (
     hidden INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL,
     next_json TEXT,
-    UNIQUE (source_id, item_id, episode_id)
+    UNIQUE (profile_id, source_id, item_id, episode_id)
 );
-CREATE INDEX IF NOT EXISTS watch_progress_recent ON watch_progress(updated_at DESC);
+CREATE INDEX IF NOT EXISTS watch_progress_recent ON watch_progress(profile_id, updated_at DESC);
 CREATE TABLE IF NOT EXISTS my_list (
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     source_id TEXT NOT NULL,
     item_id TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -82,11 +100,7 @@ CREATE TABLE IF NOT EXISTS my_list (
     media_type TEXT NOT NULL,
     year INTEGER,
     added_at INTEGER NOT NULL,
-    PRIMARY KEY (source_id, item_id)
-);
-CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value_json TEXT NOT NULL
+    PRIMARY KEY (profile_id, source_id, item_id)
 );
 ";
 
@@ -102,6 +116,8 @@ pub struct ConnectionRow {
     pub last_status: Option<String>,
     pub last_checked_at: Option<i64>,
     pub created_at: i64,
+    /// Whether the other Rustflixes in this network may see it.
+    pub shared: bool,
 }
 
 impl ConnectionRow {
@@ -118,6 +134,7 @@ impl ConnectionRow {
             last_status: r.get("last_status")?,
             last_checked_at: r.get("last_checked_at")?,
             created_at: r.get("created_at")?,
+            shared: r.get("shared")?,
         })
     }
 
@@ -259,6 +276,36 @@ pub struct ListEntry {
     pub added_at: i64,
 }
 
+fn has(conn: &Sqlite, table: &str, column: &str) -> bool {
+    conn.prepare(&format!("SELECT {column} FROM {table} LIMIT 1")).is_ok()
+}
+
+/// Databases of Rustflix 0.x know only one person.
+fn before_profiles(conn: &Sqlite) -> bool {
+    has(conn, "watch_progress", "id") && !has(conn, "watch_progress", "profile_id")
+}
+
+/// Everything watched and listed so far goes to the first profile.
+fn add_profiles(conn: &Sqlite) -> rusqlite::Result<()> {
+    let next = if has(conn, "watch_progress", "next_json") { "next_json" } else { "NULL" };
+    conn.execute_batch(&format!(
+        "BEGIN;
+         DROP INDEX IF EXISTS watch_progress_recent;
+         ALTER TABLE watch_progress RENAME TO old_progress;
+         ALTER TABLE my_list RENAME TO old_list;
+         {PERSONAL}
+         INSERT INTO watch_progress (id, profile_id, source_id, item_id, episode_id, episode_label, title, poster_url, media_type,
+                                     position_secs, duration_secs, completed, hidden, updated_at, next_json)
+         SELECT id, (SELECT MIN(id) FROM profiles), source_id, item_id, episode_id, episode_label, title, poster_url, media_type,
+                position_secs, duration_secs, completed, hidden, updated_at, {next} FROM old_progress;
+         INSERT INTO my_list (profile_id, source_id, item_id, title, poster_url, media_type, year, added_at)
+         SELECT (SELECT MIN(id) FROM profiles), source_id, item_id, title, poster_url, media_type, year, added_at FROM old_list;
+         DROP TABLE old_progress;
+         DROP TABLE old_list;
+         COMMIT;"
+    ))
+}
+
 pub struct Db {
     conn: Mutex<Sqlite>,
 }
@@ -268,7 +315,15 @@ impl Db {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        Self::init(Sqlite::open(path)?)
+        let conn = Sqlite::open(path)?;
+        if before_profiles(&conn) {
+            // The tables are about to be rebuilt. A copy of the old file stays beside the new one.
+            let copy = path.with_file_name("rustflix-before-profiles.db");
+            if !copy.exists() {
+                conn.execute("VACUUM INTO ?1", [copy.to_string_lossy()])?;
+            }
+        }
+        Self::init(conn)
     }
 
     pub fn open_in_memory() -> Result<Self> {
@@ -281,14 +336,18 @@ impl Db {
         conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(()))?;
         conn.execute_batch("PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
         conn.execute_batch(SCHEMA)?;
-        // Databases made by an older version lack this column.
-        if conn.prepare("SELECT next_json FROM watch_progress LIMIT 1").is_err() {
-            conn.execute_batch("ALTER TABLE watch_progress ADD COLUMN next_json TEXT")?;
+        conn.execute_batch(crate::titles::SCHEMA)?;
+        if !has(&conn, "connections", "shared") {
+            conn.execute_batch("ALTER TABLE connections ADD COLUMN shared INTEGER NOT NULL DEFAULT 0")?;
         }
+        if before_profiles(&conn) {
+            add_profiles(&conn)?;
+        }
+        conn.execute_batch(PERSONAL)?;
         Ok(Self { conn: Mutex::new(conn) })
     }
 
-    fn lock(&self) -> MutexGuard<'_, Sqlite> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Sqlite> {
         self.conn.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
@@ -345,9 +404,9 @@ impl Db {
 
     pub fn update_connection(&self, c: &ConnectionRow) -> Result<()> {
         self.lock().execute(
-            "UPDATE connections SET name = ?2, kind = ?3, base_url = ?4, blueprint_json = ?5, enabled = ?6, priority = ?7
+            "UPDATE connections SET name = ?2, kind = ?3, base_url = ?4, blueprint_json = ?5, enabled = ?6, priority = ?7, shared = ?8
              WHERE id = ?1",
-            params![c.id, c.name, c.kind, c.base_url, c.blueprint.to_string(), c.enabled, c.priority],
+            params![c.id, c.name, c.kind, c.base_url, c.blueprint.to_string(), c.enabled, c.priority, c.shared],
         )?;
         Ok(())
     }
@@ -362,7 +421,7 @@ impl Db {
 
     pub fn delete_connection(&self, id: i64) -> Result<()> {
         self.lock().execute("DELETE FROM connections WHERE id = ?1", [id])?;
-        Ok(())
+        self.forget_titles(&format!("conn-{id}"))
     }
 
     // ---- local libraries ------------------------------------------------------------------
@@ -414,7 +473,7 @@ impl Db {
 
     pub fn delete_library(&self, id: i64) -> Result<()> {
         self.lock().execute("DELETE FROM local_libraries WHERE id = ?1", [id])?;
-        Ok(())
+        self.forget_titles(&format!("local-{id}"))
     }
 
     /// Replaces the library's contents with a fresh scan, keeping `added_at` for files already known.
@@ -489,14 +548,14 @@ impl Db {
 
     // ---- watch progress -------------------------------------------------------------------
 
-    pub fn save_progress(&self, p: &Progress) -> Result<()> {
+    pub fn save_progress(&self, profile: i64, p: &Progress) -> Result<()> {
         let next = p.next.as_ref().map(serde_json::to_string).transpose()?;
         self.lock().execute(
             "INSERT INTO watch_progress
              (source_id, item_id, episode_id, episode_label, title, poster_url, media_type,
-              position_secs, duration_secs, completed, hidden, updated_at, next_json)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?12)
-             ON CONFLICT(source_id, item_id, episode_id) DO UPDATE SET
+              position_secs, duration_secs, completed, hidden, updated_at, next_json, profile_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, ?11, ?12, ?13)
+             ON CONFLICT(profile_id, source_id, item_id, episode_id) DO UPDATE SET
                episode_label = COALESCE(excluded.episode_label, episode_label),
                title = excluded.title,
                poster_url = COALESCE(excluded.poster_url, poster_url),
@@ -509,7 +568,7 @@ impl Db {
                next_json = excluded.next_json",
             params![
                 p.source_id, p.item_id, p.episode_id, p.episode_label, p.title, p.poster_url, p.media_type,
-                p.position_secs, p.duration_secs, p.completed, now(), next
+                p.position_secs, p.duration_secs, p.completed, now(), next, profile
             ],
         )?;
         Ok(())
@@ -517,16 +576,17 @@ impl Db {
 
     /// The latest episode of each title, or the one after it when that was finished. Titles removed from the shelf and
     /// titles without another episode are left out.
-    pub fn continue_watching(&self, limit: usize) -> Result<Vec<Progress>> {
-        Ok(self.latest(500)?.into_iter().filter_map(Progress::to_continue).take(limit).collect())
+    pub fn continue_watching(&self, profile: i64, limit: usize) -> Result<Vec<Progress>> {
+        Ok(self.latest(profile, 500)?.into_iter().filter_map(Progress::to_continue).take(limit).collect())
     }
 
     /// Finished episodes of which nobody has noted yet what comes next.
-    pub fn next_unknown(&self, limit: usize) -> Result<Vec<Progress>> {
+    pub fn next_unknown(&self, profile: i64, limit: usize) -> Result<Vec<Progress>> {
         let open = |p: &Progress| p.completed && p.next.is_none() && !p.episode_id.is_empty();
-        Ok(self.latest(500)?.into_iter().filter(open).take(limit).collect())
+        Ok(self.latest(profile, 500)?.into_iter().filter(open).take(limit).collect())
     }
 
+    /// The same for everybody who has watched it.
     pub fn set_next(&self, p: &Progress, next: &NextEpisode) -> Result<()> {
         self.lock().execute(
             "UPDATE watch_progress SET next_json = ?4 WHERE source_id = ?1 AND item_id = ?2 AND episode_id = ?3",
@@ -536,46 +596,54 @@ impl Db {
     }
 
     /// What was watched last of each title, newest first.
-    fn latest(&self, limit: u32) -> Result<Vec<Progress>> {
+    fn latest(&self, profile: i64, limit: u32) -> Result<Vec<Progress>> {
         let db = self.lock();
         let mut st = db.prepare(
             "SELECT * FROM watch_progress w
-             WHERE w.hidden = 0
+             WHERE w.profile_id = ?2 AND w.hidden = 0
                AND NOT EXISTS (
                  SELECT 1 FROM watch_progress n
-                 WHERE n.source_id = w.source_id AND n.item_id = w.item_id
+                 WHERE n.profile_id = w.profile_id AND n.source_id = w.source_id AND n.item_id = w.item_id
                    AND (n.updated_at > w.updated_at OR (n.updated_at = w.updated_at AND n.id > w.id)))
              ORDER BY w.updated_at DESC, w.id DESC LIMIT ?1",
         )?;
-        let rows = st.query_map([limit], Progress::read)?.collect::<rusqlite::Result<_>>()?;
+        let rows = st.query_map(params![limit, profile], Progress::read)?.collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
 
-    pub fn item_progress(&self, source_id: &str, item_id: &str) -> Result<Vec<Progress>> {
+    /// Everything this person has watched, for the suggestions. Titles taken off the shelf count as well.
+    pub fn history(&self, profile: i64) -> Result<Vec<Progress>> {
+        let db = self.lock();
+        let mut st = db.prepare("SELECT * FROM watch_progress WHERE profile_id = ?1 ORDER BY updated_at DESC LIMIT 2000")?;
+        let rows = st.query_map([profile], Progress::read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn item_progress(&self, profile: i64, source_id: &str, item_id: &str) -> Result<Vec<Progress>> {
         let db = self.lock();
         let mut st = db.prepare(
-            "SELECT * FROM watch_progress WHERE source_id = ?1 AND item_id = ?2 ORDER BY updated_at DESC, id DESC",
+            "SELECT * FROM watch_progress WHERE source_id = ?1 AND item_id = ?2 AND profile_id = ?3 ORDER BY updated_at DESC, id DESC",
         )?;
-        let rows = st.query_map([source_id, item_id], Progress::read)?.collect::<rusqlite::Result<_>>()?;
+        let rows = st.query_map(params![source_id, item_id, profile], Progress::read)?.collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
 
     /// Hides a title from Continue Watching without losing its watched checkmarks.
-    pub fn hide_progress(&self, source_id: &str, item_id: &str) -> Result<()> {
+    pub fn hide_progress(&self, profile: i64, source_id: &str, item_id: &str) -> Result<()> {
         self.lock().execute(
-            "UPDATE watch_progress SET hidden = 1 WHERE source_id = ?1 AND item_id = ?2",
-            [source_id, item_id],
+            "UPDATE watch_progress SET hidden = 1 WHERE source_id = ?1 AND item_id = ?2 AND profile_id = ?3",
+            params![source_id, item_id, profile],
         )?;
         Ok(())
     }
 
     // ---- my list --------------------------------------------------------------------------
 
-    pub fn my_list(&self) -> Result<Vec<ListEntry>> {
+    pub fn my_list(&self, profile: i64) -> Result<Vec<ListEntry>> {
         let db = self.lock();
-        let mut st = db.prepare("SELECT * FROM my_list ORDER BY added_at DESC, rowid DESC")?;
+        let mut st = db.prepare("SELECT * FROM my_list WHERE profile_id = ?1 ORDER BY added_at DESC, rowid DESC")?;
         let rows = st
-            .query_map([], |r| {
+            .query_map([profile], |r| {
                 Ok(ListEntry {
                     source_id: r.get("source_id")?,
                     item_id: r.get("item_id")?,
@@ -590,27 +658,27 @@ impl Db {
         Ok(rows)
     }
 
-    pub fn in_my_list(&self, source_id: &str, item_id: &str) -> bool {
+    pub fn in_my_list(&self, profile: i64, source_id: &str, item_id: &str) -> bool {
         self.lock()
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM my_list WHERE source_id = ?1 AND item_id = ?2)",
-                [source_id, item_id],
+                "SELECT EXISTS(SELECT 1 FROM my_list WHERE source_id = ?1 AND item_id = ?2 AND profile_id = ?3)",
+                params![source_id, item_id, profile],
                 |r| r.get(0),
             )
             .unwrap_or(false)
     }
 
-    pub fn add_to_list(&self, e: &ListEntry) -> Result<()> {
+    pub fn add_to_list(&self, profile: i64, e: &ListEntry) -> Result<()> {
         self.lock().execute(
-            "INSERT OR REPLACE INTO my_list (source_id, item_id, title, poster_url, media_type, year, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![e.source_id, e.item_id, e.title, e.poster_url, e.media_type, e.year, now()],
+            "INSERT OR REPLACE INTO my_list (source_id, item_id, title, poster_url, media_type, year, added_at, profile_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![e.source_id, e.item_id, e.title, e.poster_url, e.media_type, e.year, now(), profile],
         )?;
         Ok(())
     }
 
-    pub fn remove_from_list(&self, source_id: &str, item_id: &str) -> Result<()> {
-        self.lock().execute("DELETE FROM my_list WHERE source_id = ?1 AND item_id = ?2", [source_id, item_id])?;
+    pub fn remove_from_list(&self, profile: i64, source_id: &str, item_id: &str) -> Result<()> {
+        self.lock().execute("DELETE FROM my_list WHERE source_id = ?1 AND item_id = ?2 AND profile_id = ?3", params![source_id, item_id, profile])?;
         Ok(())
     }
 }
@@ -618,6 +686,7 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::profiles::Profile;
     use serde_json::json;
 
     fn progress(ep: &str, pos: f64) -> Progress {
@@ -642,37 +711,82 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         let next = NextEpisode { id: "9".into(), label: "Episode 9".into(), poster_url: None };
         let mut p = Progress { poster_url: Some("/p".into()), next: Some(next.clone()), ..progress("8", 40.0) };
-        db.save_progress(&p).unwrap();
-        let shown = db.continue_watching(10).unwrap();
+        db.save_progress(1, &p).unwrap();
+        let shown = db.continue_watching(1, 10).unwrap();
         assert_eq!((shown[0].episode_id.as_str(), shown[0].position_secs, shown[0].next.is_none()), ("8", 40.0, true));
 
         (p.position_secs, p.completed) = (94.0, true);
-        db.save_progress(&p).unwrap();
-        let shown = db.continue_watching(10).unwrap();
+        db.save_progress(1, &p).unwrap();
+        let shown = db.continue_watching(1, 10).unwrap();
         assert_eq!((shown.len(), shown[0].episode_id.as_str(), shown[0].episode_label.as_deref()), (1, "9", Some("Episode 9")));
         assert_eq!((shown[0].position_secs, shown[0].completed, shown[0].poster_url.as_deref()), (0.0, false, Some("/p")));
 
         // Finished before anyone noted what comes next: looked up later.
         p.next = None;
-        db.save_progress(&p).unwrap();
-        assert!(db.continue_watching(10).unwrap().is_empty());
-        let open = db.next_unknown(5).unwrap();
+        db.save_progress(1, &p).unwrap();
+        assert!(db.continue_watching(1, 10).unwrap().is_empty());
+        let open = db.next_unknown(1, 5).unwrap();
         assert_eq!(open[0].episode_id, "8");
         db.set_next(&open[0], &next).unwrap();
-        assert!(db.next_unknown(5).unwrap().is_empty());
-        assert_eq!(db.continue_watching(10).unwrap()[0].episode_id, "9");
-        db.hide_progress("conn-1", "show").unwrap();
-        assert!(db.continue_watching(10).unwrap().is_empty());
+        assert!(db.next_unknown(1, 5).unwrap().is_empty());
+        assert_eq!(db.continue_watching(1, 10).unwrap()[0].episode_id, "9");
+        db.hide_progress(1, "conn-1", "show").unwrap();
+        assert!(db.continue_watching(1, 10).unwrap().is_empty());
+    }
+
+    /// The tables as version 0.1 made them.
+    const OLD: &str = "
+        CREATE TABLE watch_progress (id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT NOT NULL, item_id TEXT NOT NULL,
+            episode_id TEXT NOT NULL DEFAULT '', episode_label TEXT, title TEXT NOT NULL, poster_url TEXT, media_type TEXT NOT NULL,
+            position_secs REAL NOT NULL DEFAULT 0, duration_secs REAL NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0,
+            hidden INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, UNIQUE (source_id, item_id, episode_id));
+        CREATE INDEX watch_progress_recent ON watch_progress(updated_at DESC);
+        CREATE TABLE my_list (source_id TEXT NOT NULL, item_id TEXT NOT NULL, title TEXT NOT NULL, poster_url TEXT, media_type TEXT NOT NULL,
+            year INTEGER, added_at INTEGER NOT NULL, PRIMARY KEY (source_id, item_id));
+        INSERT INTO watch_progress (source_id, item_id, episode_id, title, media_type, position_secs, updated_at) VALUES ('a', 'b', '3', 'T', 'tv', 70, 5);
+        INSERT INTO my_list VALUES ('a', 'c', 'Later', NULL, 'movie', 2001, 7);";
+
+    #[test]
+    fn databases_of_older_versions_keep_everything() {
+        for newer in [false, true] {
+            let dir = std::env::temp_dir().join(format!("rustflix-old-{}-{newer}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let old = Sqlite::open(dir.join("rustflix.db")).unwrap();
+            old.execute_batch(OLD).unwrap();
+            if newer {
+                old.execute_batch(r#"ALTER TABLE watch_progress ADD COLUMN next_json TEXT; UPDATE watch_progress SET completed = 1, next_json = '{"id": "4", "label": "Episode 4"}'"#).unwrap();
+            }
+            drop(old);
+            // Opening it twice must not change anything again.
+            for _ in 0..2 {
+                let db = Db::open(&dir.join("rustflix.db")).unwrap();
+                let first = db.profiles().unwrap()[0].id;
+                let shown = db.continue_watching(first, 10).unwrap();
+                assert_eq!((shown.len(), shown[0].title.as_str(), shown[0].episode_id.as_str()), (1, "T", if newer { "4" } else { "3" }));
+                assert_eq!(db.my_list(first).unwrap()[0].year, Some(2001));
+            }
+            assert!(before_profiles(&Sqlite::open(dir.join("rustflix-before-profiles.db")).unwrap()), "the copy is the old file");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     #[test]
-    fn databases_of_older_versions_are_extended() {
-        let old = Sqlite::open_in_memory().unwrap();
-        old.execute_batch(&SCHEMA.replace("    next_json TEXT,\n", "")).unwrap();
-        assert!(old.prepare("SELECT next_json FROM watch_progress").is_err());
-        old.execute("INSERT INTO watch_progress (source_id, item_id, title, media_type, updated_at) VALUES ('a', 'b', 'T', 'tv', 1)", []).unwrap();
-        let db = Db::init(old).unwrap();
-        assert_eq!(db.continue_watching(10).unwrap()[0].title, "T");
+    fn every_profile_has_its_own_shelf() {
+        let db = Db::open_in_memory().unwrap();
+        let kid = db.add_profile("Mia", "cat").unwrap();
+        db.save_progress(1, &progress("1", 5.0)).unwrap();
+        db.save_progress(kid.id, &progress("2", 9.0)).unwrap();
+        assert_eq!(db.continue_watching(1, 9).unwrap()[0].episode_id, "1");
+        assert_eq!(db.continue_watching(kid.id, 9).unwrap()[0].episode_id, "2");
+        db.hide_progress(kid.id, "conn-1", "show").unwrap();
+        assert_eq!(db.continue_watching(1, 9).unwrap().len(), 1);
+        db.change_profile(kid.id, "Mia B.", "owl").unwrap();
+        assert_eq!(db.profiles().unwrap()[1], Profile { id: kid.id, name: "Mia B.".into(), avatar: "owl".into() });
+        db.delete_profile(kid.id).unwrap();
+        assert!(db.history(kid.id).unwrap().is_empty(), "what she watched goes with her");
+        assert!(db.delete_profile(1).is_err(), "one profile always stays");
+        assert!(db.add_profile("  ", "cat").is_err());
     }
 
     #[test]
@@ -687,28 +801,28 @@ mod tests {
     #[test]
     fn continue_watching_shows_only_the_latest_unfinished_episode() {
         let db = Db::open_in_memory().unwrap();
-        db.save_progress(&progress("1", 50.0)).unwrap();
-        db.save_progress(&progress("2", 10.0)).unwrap();
-        let cw = db.continue_watching(10).unwrap();
+        db.save_progress(1, &progress("1", 50.0)).unwrap();
+        db.save_progress(1, &progress("2", 10.0)).unwrap();
+        let cw = db.continue_watching(1, 10).unwrap();
         assert_eq!(cw.len(), 1);
         assert_eq!(cw[0].episode_id, "2");
 
         // Finishing the latest episode must not bring episode 1 back.
         let mut done = progress("2", 99.0);
         done.completed = true;
-        db.save_progress(&done).unwrap();
-        assert!(db.continue_watching(10).unwrap().is_empty());
-        assert_eq!(db.item_progress("conn-1", "show").unwrap().len(), 2);
+        db.save_progress(1, &done).unwrap();
+        assert!(db.continue_watching(1, 10).unwrap().is_empty());
+        assert_eq!(db.item_progress(1, "conn-1", "show").unwrap().len(), 2);
     }
 
     #[test]
     fn hidden_titles_come_back_when_watched_again() {
         let db = Db::open_in_memory().unwrap();
-        db.save_progress(&progress("1", 5.0)).unwrap();
-        db.hide_progress("conn-1", "show").unwrap();
-        assert!(db.continue_watching(10).unwrap().is_empty());
-        db.save_progress(&progress("1", 20.0)).unwrap();
-        let cw = db.continue_watching(10).unwrap();
+        db.save_progress(1, &progress("1", 5.0)).unwrap();
+        db.hide_progress(1, "conn-1", "show").unwrap();
+        assert!(db.continue_watching(1, 10).unwrap().is_empty());
+        db.save_progress(1, &progress("1", 20.0)).unwrap();
+        let cw = db.continue_watching(1, 10).unwrap();
         assert_eq!((cw.len(), cw[0].position_secs), (1, 20.0));
     }
 
@@ -735,12 +849,12 @@ mod tests {
             year: Some(2001),
             added_at: 0,
         };
-        db.add_to_list(&e).unwrap();
-        db.add_to_list(&e).unwrap();
-        assert_eq!(db.my_list().unwrap().len(), 1);
-        assert!(db.in_my_list("conn-1", "a"));
-        db.remove_from_list("conn-1", "a").unwrap();
-        assert!(!db.in_my_list("conn-1", "a"));
+        db.add_to_list(1, &e).unwrap();
+        db.add_to_list(1, &e).unwrap();
+        assert_eq!(db.my_list(1).unwrap().len(), 1);
+        assert!(db.in_my_list(1, "conn-1", "a"));
+        db.remove_from_list(1, "conn-1", "a").unwrap();
+        assert!(!db.in_my_list(1, "conn-1", "a"));
     }
 
     #[test]

@@ -228,9 +228,12 @@ fn has_referer(h: &HeaderMap, part: &str) -> bool {
 
 async fn detail(Path((kind, slug)): Path<(String, String)>) -> Html<String> {
     let title = format!("{}{}", slug[..1].to_uppercase(), slug[1..].replace('-', " "));
+    // The same year as in the lists.
+    let year = slug.strip_prefix("title-").and_then(|i| i.parse::<usize>().ok()).map_or(2020, |i| 2000 + i % 20);
     let mut page = format!(
         r#"<html><head><meta property="og:description" content="What {} is about."></head><body><h1>{title}</h1>
-           <a href="/genre/drama">Drama</a><a href="/genre/mystery">Mystery</a>"#,
+           <a href="/genre/drama">Drama</a><a href="/genre/mystery">Mystery</a>
+           <ul><li><span>Premiered:</span> Spring {year}</li><li>Status: <b>Completed</b></li></ul>"#,
         title.to_lowercase()
     );
     if kind == "tv" && !slug.contains("episode") {

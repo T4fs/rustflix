@@ -12,7 +12,8 @@ RF.icons = {
   plus: 'M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z',
   check: 'M9.5 18.5L3 12l2.2-2.2 4.3 4.3 9.3-9.3L21 7z',
   left: 'M15.5 3.5L18 6l-6 6 6 6-2.5 2.5L7 12z',
-  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z'
+  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z',
+  down: 'M3.5 8.5L6 6l6 6 6-6 2.5 2.5L12 17z'
 };
 
 /* Drawn as outlines, for the dock. */
@@ -24,7 +25,17 @@ RF.outlines = {
   mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z',
   folder: 'M3.5 6h6l2 2.5h9V19h-17z',
   globe: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17',
-  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5'
+  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5',
+  pen: 'M4.5 19.5l1-4.3L16 4.7a2 2 0 0 1 2.9 0l.4.4a2 2 0 0 1 0 2.9L8.8 18.5zM14 6.7l3.3 3.3',
+  people: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c0-3.5 2.9-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.3 3.3 0 0 1 0 6.2M18 14.3c2.2.7 3.5 2.5 3.5 5.2',
+  plug: 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4',
+  screen: 'M3.5 5h17v11.5h-17zM10 8.3l4.5 2.5-4.5 2.5zM8.5 20h7',
+  pulse: 'M3 12.5h4L9.8 6l4 13 2.7-6.5H21',
+  sort: 'M7 5v14M3.5 15.5L7 19l3.5-3.5M13 6.5h7.5M13 12h5.5M13 17.5h3',
+  funnel: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  key: 'M8 15.5a4 4 0 1 1 3.4-6.1L20 9.5V13h-2.5v2.5H14V13h-2.3A4 4 0 0 1 8 15.5zM7.5 11.5h.01'
 };
 
 RF.icon = function (name) {
@@ -182,6 +193,10 @@ RF.leave = null;
 
 RF.render = function () {
   var route = RF.parsePath();
+  if (RF.askWho() && route.name !== 'profiles') {
+    history.replaceState(history.state, '', '/profiles' + RF.query({ to: location.pathname + location.search }));
+    route = RF.parsePath();
+  }
   var page = RF.pages[route.name] || RF.pages.home;
   var root = document.getElementById('page');
   if (RF.leave) { RF.leave(); RF.leave = null; }
@@ -1032,6 +1047,9 @@ RF.nav = function (route) {
     bar.appendChild(RF.searchForm);
     RF.gear = RF.link('a.gear', '/settings', { 'aria-label': 'Settings' }, [RF.draw('0 0 24 24', 'line', [['path', { d: 'M10.2 5.4L10.6 2.9A9.2 9.2 0 0 1 13.4 2.9L13.8 5.4A6.8 6.8 0 0 1 15.4 6.1L17.4 4.6A9.2 9.2 0 0 1 19.4 6.6L17.9 8.6A6.8 6.8 0 0 1 18.6 10.2L21.1 10.6A9.2 9.2 0 0 1 21.1 13.4L18.6 13.8A6.8 6.8 0 0 1 17.9 15.4L19.4 17.4A9.2 9.2 0 0 1 17.4 19.4L15.4 17.9A6.8 6.8 0 0 1 13.8 18.6L13.4 21.1A9.2 9.2 0 0 1 10.6 21.1L10.2 18.6A6.8 6.8 0 0 1 8.6 17.9L6.6 19.4A9.2 9.2 0 0 1 4.6 17.4L6.1 15.4A6.8 6.8 0 0 1 5.4 13.8L2.9 13.4A9.2 9.2 0 0 1 2.9 10.6L5.4 10.2A6.8 6.8 0 0 1 6.1 8.6L4.6 6.6A9.2 9.2 0 0 1 6.6 4.6L8.6 6.1A6.8 6.8 0 0 1 10.2 5.4z' }], ['circle', { cx: 12, cy: 12, r: 2.9 }]])]);
     bar.appendChild(RF.gear);
+    /* The face of whoever is watching leads to the others. */
+    RF.meLink = RF.link('a.me', '/profiles', { 'aria-label': 'Change profile' }, []);
+    bar.appendChild(RF.meLink);
     RF.dockTabs = tabs.map(function (tab) {
       return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
     });
@@ -1043,6 +1061,12 @@ RF.nav = function (route) {
     RF.dockTabs[i].className = tabs[i][2] === route.name ? 'tab on' : 'tab';
     if (tabs[i][2] === route.name) { RF.dockTabs[i].setAttribute('aria-current', 'page'); on = RF.dockTabs[i]; } else { RF.dockTabs[i].removeAttribute('aria-current'); }
   }
+  RF.meLink.className = RF.me ? 'me' : 'me hidden';
+  if (RF.me && RF.meLink.getAttribute('data-face') !== RF.me.avatar) {
+    RF.meLink.setAttribute('data-face', RF.me.avatar);
+    RF.clear(RF.meLink).appendChild(RF.face(RF.me.avatar));
+  }
+  if (RF.me) { RF.meLink.setAttribute('title', RF.me.name); }
   RF.glass.select(on);
   RF.gear.className = route.name === 'settings' ? 'gear on' : 'gear';
   if (route.name !== 'search' && document.activeElement !== RF.searchBox) { RF.searchBox.value = ''; }
@@ -1103,13 +1127,15 @@ RF.facts = function (c, first) {
 
 /* `rank` puts a large number beside the cover. */
 RF.card = function (c, showSource, rank) {
-  var art = RF.picture(c.poster, c.title), facts = [RF.typeName(c.media_type)];
+  var art = RF.picture(c.poster, c.title), facts = c.fit ? [RF.el('em.fit', null, c.fit + '% match')] : [RF.typeName(c.media_type)];
   if (c.year) { facts.push(c.year); }
   if (showSource && c.source_name) { facts.push(c.source_name); }
+  /* Text and elements with a dot between them. */
+  facts = facts.reduce(function (list, f) { return list.length ? list.concat(' · ', f) : [f]; }, []);
   if (c.badge) { art.appendChild(RF.el('span.badge', null, c.badge)); }
   if (c.rating) { art.appendChild(RF.star(c.rating, 'span.score')); }
   return RF.link('a.card' + (rank ? '.rank' : '') + (rank > 9 ? '.two' : ''), RF.watchPath(c.source_id, c.id), { title: c.title }, [
-    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts.join(' · '))
+    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts)
   ]);
 };
 
@@ -1340,6 +1366,271 @@ RF.select = function (label, options, value, change) {
   return select;
 };
 
+/* 12-profiles.js */
+/* Who is watching: a face for everybody in the house, the page to choose one, and the page to change them. */
+
+/* The faces. Each is a colour and a drawing of 100 by 100 points: circles, ellipses and paths, filled or (with `w`) drawn as
+   a line. `K` is the dark of eyes and mouths. */
+RF.faces = (function () {
+  var K = '#1a1c2e', W = '#ffffff';
+  function c(x, y, r, f) { return ['circle', { cx: x, cy: y, r: r, fill: f || W }]; }
+  function e(x, y, rx, ry, f) { return ['ellipse', { cx: x, cy: y, rx: rx, ry: ry, fill: f || W }]; }
+  function p(d, f) { return ['path', { d: d, fill: f || W }]; }
+  function l(d, w, f) { return ['path', { d: d, fill: 'none', stroke: f || K, 'stroke-width': w || 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }]; }
+  function eyes(x1, x2, y, r) { return [c(x1, y, r || 4.2, K), c(x2, y, r || 4.2, K), c(x1 + 1.4, y - 1.5, 1.3), c(x2 + 1.4, y - 1.5, 1.3)]; }
+  function cheeks(x1, x2, y, f) { return [e(x1, y, 4.5, 3, f), e(x2, y, 4.5, 3, f)]; }
+  function smile(x, y, w) { return l('M' + (x - w) + ' ' + y + 'q' + w + ' ' + w * 1.1 + ' ' + 2 * w + ' 0'); }
+  return {
+    star: ['#3d6bff', '#16307a', [p('M50 13c3 0 5 2 6.5 5.5l6 13.5c1 2.4 3 3.8 5.6 4.1l14.7 1.8c7 .9 9.2 7.5 4.1 12.2L76.1 60.2c-1.9 1.8-2.6 4-2.1 6.6l3 14.5c1.4 6.9-4.3 10.9-10.3 7.5L54 81.6c-2.6-1.5-5.4-1.5-8 0l-12.7 7.2c-6 3.4-11.7-.6-10.3-7.5l3-14.5c.5-2.6-.2-4.8-2.1-6.6L13.1 50.1C8 45.4 10.2 38.8 17.2 37.9l14.7-1.8c2.6-.3 4.6-1.7 5.6-4.1l6-13.5C45 15 47 13 50 13z')].concat(eyes(41, 59, 52), cheeks(34.5, 65.5, 60, '#ffc9d6'), [smile(50, 59, 5.5)])],
+    moon: ['#7a5cff', '#2a1c66', [p('M66 16a38 38 0 1 0 17 53A31 31 0 0 1 66 16z', '#ffe9a8'), l('M36 48q4 3.5 8 0'), l('M53 56q4 3.5 7 1'), l('M40 63q4 4.5 9 3'), c(76, 30, 2.6), c(86, 45, 1.8), c(70, 44, 1.6)]],
+    planet: ['#ff6b9a', '#6b1746', [e(50, 53, 43, 11, '#ffd1de'), c(50, 50, 27, '#ff9fbd'), p('M24 43q26 12 52 0a27 27 0 0 0-3.5-7q-22 9-45 0a27 27 0 0 0-3.5 7z', '#ffb9cf'), l('M8.5 56Q22 67.5 50 67.5T91.5 56', 5, '#ffd1de')].concat(eyes(42, 58, 49), [smile(50, 55, 4.5)])],
+    sun: ['#ffb53d', '#b14a12', [l('M50 10v9M50 81v9M10 50h9M81 50h9M21.7 21.7l6.4 6.4M71.9 71.9l6.4 6.4M21.7 78.3l6.4-6.4M71.9 28.1l6.4-6.4', 6, '#fff3c4'), c(50, 50, 24, '#fff3c4')].concat(eyes(42, 58, 48), cheeks(36, 64, 55, '#ffc08a'), [smile(50, 54, 5.5)])],
+    cloud: ['#4cc3e8', '#125a80', [p('M29 72a17 17 0 0 1-2.5-33.8A24 24 0 0 1 72 35.5 18.5 18.5 0 0 1 72 72z'), p('M36 78l-3 8M50 78l-3 8M64 78l-3 8', 'none'), l('M37 79l-2.5 7M51 79l-2.5 7M65 79l-2.5 7', 4, '#d8f4ff')].concat(eyes(41, 58, 53), cheeks(34, 65, 60, '#ffc9d6'), [smile(49.5, 58, 5)])],
+    ghost: ['#5a6bd8', '#1c2360', [p('M50 15c-17 0-28 12-28 29v37c0 5 5 6 8 2.5 3-3.5 7-3.5 10 0s7 3.5 10 0 7-3.5 10 0 7 3.5 10 0c3 3.5 8 2.5 8-2.5V44c0-17-11-29-28-29z'), e(41, 45, 4.6, 6.2, K), e(59, 45, 4.6, 6.2, K), c(42.5, 42.5, 1.6), c(60.5, 42.5, 1.6), e(50, 60, 5, 6.5, K)].concat(cheeks(32.5, 67.5, 55, '#ffc9d6'))],
+    robot: ['#35c9a3', '#0d5a52', [l('M50 14v11', 4, W), c(50, 13, 4.5, '#ffe36b'), ['rect', { x: 20, y: 26, width: 60, height: 48, rx: 15, fill: W }], ['rect', { x: 27, y: 35, width: 46, height: 24, rx: 12, fill: K }], c(39, 47, 4.6, '#7df5d2'), c(61, 47, 4.6, '#7df5d2'), l('M42 67h16', 4, '#a9bfc0'), ['rect', { x: 11, y: 41, width: 6, height: 17, rx: 3, fill: '#d9fff4' }], ['rect', { x: 83, y: 41, width: 6, height: 17, rx: 3, fill: '#d9fff4' }], p('M37 78h26l5 9H32z', '#d9fff4')]],
+    cat: ['#ff8066', '#7a2030', [p('M22 40l1-21c.2-4 3.5-5 6.5-2.5L43 27.5a40 40 0 0 1 14 0l13.5-11c3-2.5 6.3-1.5 6.5 2.5l1 21c2 4 3 8 3 12.5C81 70 67 82 50 82S19 70 19 52.5c0-4.5 1-8.5 3-12.5z', '#fff1e6'), p('M27.5 32l.6-8.5 7.4 5.5zM72.5 32l-.6-8.5-7.4 5.5z', '#ffb3a3')].concat(eyes(38, 62, 50), [p('M47 58.5h6L50 62z', '#ff7f7f'), l('M50 62q-3.5 5.5-8 2.5M50 62q3.5 5.5 8 2.5', 2.6), l('M25 57l-10-2M25 62.5l-9.5 2M75 57l10-2M75 62.5l9.5 2', 2, '#ffd9cc')])],
+    owl: ['#a07cff', '#3d2173', [p('M25 22c6 1.5 11 4 14.5 7h21c3.5-3 8.5-5.5 14.5-7 2.5-.6 4 1.5 3.3 4L76 35c3 5 5 11.5 5 18.5C81 72 67.5 85 50 85S19 72 19 53.5C19 46.5 21 40 24 35l-2.3-9c-.7-2.5.8-4.6 3.3-4z', '#d9c8ff'), c(37.5, 48, 13.5), c(62.5, 48, 13.5), c(38.5, 48, 6.5, K), c(61.5, 48, 6.5, K), c(41, 45.5, 2), c(64, 45.5, 2), p('M45.5 57h9L50 65z', '#ffc46b'), l('M39 73q3.5 3.5 7 0M54 73q3.5 3.5 7 0', 2.8, '#a68ae0')]],
+    popcorn: ['#ff5a6e', '#6e1024', [c(36, 32, 9.5, '#fff6d8'), c(50, 25, 11, '#fff6d8'), c(64, 32, 9.5, '#fff6d8'), c(43, 36, 9, '#fffdf2'), c(57, 36, 9, '#fffdf2'), p('M26 40h48l-6.5 42c-.4 2.6-2 4-4.5 4H37c-2.5 0-4.1-1.4-4.5-4z'), p('M34 40h8l2 46h-6.5c-1.5 0-2.7-1-3-2.5zM58 40h8l-.5 43.5c-.3 1.5-1.5 2.5-3 2.5H56z', '#ff8a98')].concat(eyes(43, 57, 58), [smile(50, 64, 5)])],
+    alien: ['#7bd651', '#1f5a2c', [p('M50 14c-19 0-31 13-31 29 0 20 17 42 31 42s31-22 31-42c0-16-12-29-31-29z', '#dcffc9'), p('M27 42c7-1 15 4 18 13-9 2-18-3-18-13zM73 42c-7-1-15 4-18 13 9 2 18-3 18-13z', K), c(33, 46, 1.8), c(67, 46, 1.8), smile(50, 69, 4.5)]],
+    ninja: ['#5f7088', '#161c2b', [c(50, 50, 33, '#2b3248'), p('M20 41h60a33 33 0 0 1 0 16H20a33 33 0 0 1 0-16z', '#ffe3c9'), p('M79 32l14-7-3 10 6 7-15 1z', '#ff5a6e'), p('M18.5 32.5a36 36 0 0 0-1.8 7.5h66.6a36 36 0 0 0-1.8-7.5z', '#ff5a6e'), l('M35 44.5l8 2M65 44.5l-8 2', 3), c(40, 51, 3.8, K), c(60, 51, 3.8, K)]]
+  };
+}());
+
+/* The picture of a profile, as large as the box around it. */
+RF.face = function (name) {
+  var f = RF.faces[name] || RF.faces.star, svg, parts, id;
+  RF.faceId = (RF.faceId || 0) + 1;
+  id = 'face' + RF.faceId;
+  svg = RF.draw('0 0 100 100', 'face', [['linearGradient', { id: id, x1: 0, y1: 0, x2: 1, y2: 1 }], ['rect', { width: 100, height: 100, fill: 'url(#' + id + ')' }]].concat(f[2]));
+  parts = [[0, f[0]], [1, f[1]]];
+  parts.forEach(function (s) {
+    var stop = document.createElementNS('http://www.w3.org/2000/svg', 'stop');
+    stop.setAttribute('offset', s[0]);
+    stop.setAttribute('stop-color', s[1]);
+    svg.firstChild.appendChild(stop);
+  });
+  return svg;
+};
+
+RF.people = [];
+RF.me = null;
+
+RF.loadPeople = function (done) {
+  RF.get('/api/profiles', null, function (error, data) {
+    if (!error) {
+      RF.people = data.profiles;
+      RF.me = data.profiles.filter(function (p) { return p.id === data.current; })[0] || data.profiles[0] || null;
+    }
+    done(error);
+  });
+};
+
+/* The server reads the chosen profile from this cookie. Which one was chosen for this visit is kept apart: like at the
+   door of a cinema, everybody is asked once each time. */
+RF.enter = function (profile, path) {
+  document.cookie = 'rf-profile=' + profile.id + '; path=/; max-age=31536000; SameSite=Lax';
+  try { sessionStorage.setItem('rf-entered', '1'); } catch (e) { RF.entered = true; }
+  RF.me = profile;
+  RF.go(/^\/(?!\/)/.test(path || '') ? path : '/', true);
+};
+
+RF.hasEntered = function () {
+  try { return RF.entered || sessionStorage.getItem('rf-entered') === '1'; } catch (e) { return !!RF.entered; }
+};
+
+/* Before the first page of a visit: is there anyone to choose from? */
+RF.askWho = function () { return RF.people.length > 1 && !RF.hasEntered(); };
+
+/* /profiles, /profiles/manage, /profiles/new and /profiles/3 */
+RF.pages.profiles = function (root, route) {
+  var part = route.parts[1] || '', managing = part === 'manage', stage = RF.el('div.door');
+  root.appendChild(stage);
+
+  function choose() {
+    var row = RF.el('div.people');
+    stage.appendChild(RF.el('i.star'));
+    stage.appendChild(RF.el('h1', null, managing ? 'Manage profiles' : 'Who’s watching?'));
+    RF.people.forEach(function (p, i) {
+      var tile = RF.el('button.person' + (RF.me && p.id === RF.me.id ? '.on' : ''), { type: 'button', style: '-webkit-animation-delay:' + i * 50 + 'ms;animation-delay:' + i * 50 + 'ms' }, [
+        RF.el('span.pic', null, [RF.face(p.avatar), managing ? RF.el('i.pen', null, RF.icon('pen')) : null]), RF.el('b', null, p.name)
+      ]);
+      tile.onclick = function () {
+        if (managing) { RF.go('/profiles/' + p.id); return; }
+        tile.className += ' chosen';
+        setTimeout(function () { RF.enter(p, route.params.to); }, 240);
+      };
+      row.appendChild(tile);
+    });
+    if (RF.people.length < 12) {
+      row.appendChild(RF.link('a.person.new', '/profiles/new', {}, [RF.el('span.pic', null, RF.icon('plus')), RF.el('b', null, 'Add profile')]));
+    }
+    stage.appendChild(row);
+    stage.appendChild(managing ? RF.el('button.btn.main', { type: 'button', onclick: function () { RF.go('/profiles', true); } }, 'Done') : RF.link('a.btn', '/profiles/manage', {}, [RF.icon('pen'), 'Manage profiles']));
+  }
+
+  function edit(old) {
+    var name = RF.el('input.input', { type: 'text', maxlength: '24', value: old ? old.name : '', placeholder: 'Name', autocomplete: 'off' });
+    var names = Object.keys(RF.faces), used = RF.people.map(function (p) { return p.avatar; }), big = RF.el('span.pic'), row = RF.el('div.faces'), save;
+    /* A new profile starts with a face nobody has yet. */
+    var avatar = old ? old.avatar : names.filter(function (n) { return used.indexOf(n) < 0; })[0] || names[0];
+    function draw() {
+      RF.clear(big).appendChild(RF.face(avatar));
+      RF.clear(row);
+      names.forEach(function (n) {
+        row.appendChild(RF.el('button.pic' + (n === avatar ? '.on' : ''), { type: 'button', 'aria-label': n, 'aria-pressed': n === avatar ? 'true' : 'false', onclick: function () { avatar = n; draw(); } }, RF.face(n)));
+      });
+    }
+    function done(error) {
+      if (error) { RF.toast(error.message); return; }
+      RF.loadPeople(function () { RF.go(RF.people.length > 1 ? '/profiles/manage' : '/', true); });
+    }
+    save = RF.el('button.btn.main', { type: 'submit' }, 'Save');
+    stage.className = 'door edit';
+    stage.appendChild(RF.el('h1', null, old ? 'Edit profile' : 'New profile'));
+    stage.appendChild(RF.el('form', { onsubmit: function (e) {
+      e.preventDefault();
+      if (!name.value.replace(/\s/g, '')) { name.focus(); return; }
+      RF.request(old ? 'PUT' : 'POST', '/api/profiles' + (old ? '/' + old.id : ''), { name: name.value, avatar: avatar }, done);
+    } }, [
+      RF.el('div.portrait', null, [big, name]), row,
+      RF.el('div.btns', null, [save, RF.el('button.btn', { type: 'button', onclick: RF.back }, 'Cancel'), old && RF.people.length > 1 ? RF.confirmButton('Delete profile', 'Tap again: list and progress go too', function () {
+        RF.request('DELETE', '/api/profiles/' + old.id, null, done);
+      }) : null])
+    ]));
+    draw();
+    if (!old) { name.focus(); }
+  }
+
+  RF.loadPeople(RF.live(function (error) {
+    var id = parseInt(part, 10);
+    if (error) { stage.appendChild(RF.failure(error, function () { RF.render(); })); return; }
+    if (part === 'new') { edit(null); } else if (id) { edit(RF.people.filter(function (p) { return p.id === id; })[0] || RF.people[0]); } else { choose(); }
+  }));
+};
+
+/* 15-menu.js */
+/* The filters: a row of pills, each of which opens a list of choices. */
+
+/* Opens `content` below `anchor`, or on a phone as a sheet that comes up from the bottom edge. One menu at a time. */
+RF.openMenu = function (anchor, name, content, closed) {
+  var sheet = window.innerWidth <= 600, place = anchor.getBoundingClientRect();
+  var box = RF.el('div.menu' + (sheet ? '.sheet' : ''), { role: 'dialog', 'aria-label': name }, content);
+  var shade = sheet ? RF.el('div.shade') : null;
+  function outside(e) {
+    if (!box.contains(e.target) && !anchor.contains(e.target)) { close(); }
+  }
+  function key(e) {
+    if (e.keyCode === 27) { close(); anchor.focus(); }
+  }
+  function close() {
+    if (RF.closeMenu !== close) { return; }
+    RF.closeMenu = null;
+    document.removeEventListener('mousedown', outside, true);
+    document.removeEventListener('touchstart', outside, true);
+    document.removeEventListener('keydown', key, false);
+    anchor.setAttribute('aria-expanded', 'false');
+    document.body.removeChild(box);
+    if (shade) { document.body.removeChild(shade); }
+    if (closed) { closed(); }
+  }
+  if (RF.closeMenu) { RF.closeMenu(); }
+  if (shade) {
+    /* The page behind must stay where it is while a finger is on the shade. */
+    shade.addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+    document.body.appendChild(shade);
+  }
+  document.body.appendChild(box);
+  if (!sheet) {
+    box.style.top = Math.round(place.bottom + window.pageYOffset + 8) + 'px';
+    box.style.left = Math.round(Math.max(16, Math.min(place.left, document.documentElement.clientWidth - box.offsetWidth - 16))) + 'px';
+  }
+  RF.closeMenu = close;
+  document.addEventListener('mousedown', outside, true);
+  document.addEventListener('touchstart', outside, true);
+  document.addEventListener('keydown', key, false);
+  anchor.setAttribute('aria-expanded', 'true');
+  return box;
+};
+
+/* One filter.
+   o.name      what is chosen here, for example "Genre"
+   o.value     the choice, or several separated by commas
+   o.many      several may be chosen, and all of them have to fit
+   o.cloud     short choices side by side instead of one below the other
+   o.icon      a small picture in front of the name
+   o.plain     never looks switched on (the order of a list is no filter)
+   o.choices() [[value, label, count], ...]; a count of 0 is not shown
+   o.found()   what the button of a sheet says
+   o.change(value) */
+RF.drop = function (o) {
+  var pill = RF.el('button.pill.drop', { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }), list = null, done = null;
+  function chosen() { return o.value ? String(o.value).split(',') : []; }
+  function name(value) {
+    var all = o.choices(), i;
+    for (i = 0; i < all.length; i++) { if (all[i][0] === value) { return all[i][1]; } }
+    return value;
+  }
+  function draw() {
+    var on = chosen();
+    pill.className = 'pill drop' + (on.length && !o.plain ? ' on' : '');
+    RF.clear(pill);
+    if (o.icon) { pill.appendChild(RF.icon(o.icon)); }
+    pill.appendChild(RF.el('span', null, on.length ? name(on[0]) + (on.length > 1 ? ' +' + (on.length - 1) : '') : o.name));
+    pill.appendChild(RF.icon('down'));
+  }
+  function set(value) {
+    o.value = value;
+    draw();
+    o.change(value);
+  }
+  function pick(value) {
+    var on = chosen(), at = on.indexOf(value);
+    if (!o.many) {
+      RF.closeMenu();
+      set(at < 0 || o.plain ? value : '');
+      return;
+    }
+    if (at < 0) { on.push(value); } else { on.splice(at, 1); }
+    set(on.join(','));
+    fill();
+  }
+  function fill() {
+    var on = chosen();
+    RF.clear(list);
+    o.choices().forEach(function (c) {
+      var is = on.indexOf(c[0]) >= 0;
+      list.appendChild(RF.el('button' + (o.cloud ? '.pill' : '.choice') + (is ? '.on' : ''), { type: 'button', 'aria-pressed': is ? 'true' : 'false', onclick: function () { pick(c[0]); } }, [
+        c[1], c[2] ? RF.el('small', null, c[2]) : null, is && !o.cloud ? RF.icon('check') : null
+      ]));
+    });
+  }
+  function open() {
+    var first;
+    if (pill.getAttribute('aria-expanded') === 'true') { RF.closeMenu(); return; }
+    list = RF.el('div' + (o.cloud ? '.cloud' : '.choices'));
+    done = RF.el('button.btn.main', { type: 'button', onclick: function () { RF.closeMenu(); } }, o.found ? o.found() : 'Done');
+    RF.openMenu(pill, o.name, [
+      RF.el('div.menu-head', null, [RF.el('b', null, o.name), chosen().length && !o.plain ? RF.el('button', { type: 'button', onclick: function () { RF.closeMenu(); set(''); } }, 'Clear') : null]),
+      list, o.many ? RF.el('div.menu-foot', null, done) : null
+    ], function () { list = done = null; });
+    fill();
+    first = list.querySelector('.on') || list.firstChild;
+    if (first && document.documentElement.className === 'keys') { first.focus(); }
+  }
+  pill.onclick = open;
+  draw();
+  return {
+    node: pill,
+    /* The choices or the number of titles have changed. */
+    refresh: function () {
+      draw();
+      if (list) { fill(); }
+      if (done && o.found) { RF.clear(done).appendChild(document.createTextNode(o.found())); }
+    },
+    set: function (value) { o.value = value; draw(); }
+  };
+};
+
 /* 20-browse.js */
 /* Home, catalog grids, search and My List. */
 
@@ -1452,7 +1743,7 @@ RF.pages.home = function (root) {
     return function (c, i) { return RF.card(c, mixed, ranked && i < 10 ? i + 1 : 0); };
   }
   function draw(home) {
-    var i, shelf, items, mixed, ranked, counted = false, note = [];
+    var i, shelf, items, mixed, ranked, similar = null, counted = false, note = [];
     if (hero) { hero.stop(); hero = null; }
     RF.clear(root);
     root.className = home.hero.length ? 'page full' : 'page';
@@ -1472,7 +1763,15 @@ RF.pages.home = function (root) {
       });
       root.appendChild(shelf);
     }
+    if (home.suggestions && home.suggestions.items.length > 3) {
+      root.appendChild(RF.shelf('Suggested for you', home.suggestions.items, maker(false, false)));
+    }
+    if (home.suggestions && home.suggestions.similar.length) {
+      /* Further down, so that it does not look like the same row twice. */
+      similar = RF.shelf('Because you watched ' + home.suggestions.because, home.suggestions.similar, maker(false, false));
+    }
     for (i = 0; i < home.shelves.length; i++) {
+      if (i === 2 && similar) { root.appendChild(similar); similar = null; }
       items = home.shelves[i].items;
       mixed = RF.shelfSource(items) === '';
       /* Numbers only where the site itself lists by popularity, and only once per page. */
@@ -1480,6 +1779,7 @@ RF.pages.home = function (root) {
       counted = counted || ranked;
       root.appendChild(RF.shelf(home.shelves[i].title, items, maker(mixed, ranked), RF.shelfPath(items)));
     }
+    if (similar) { root.appendChild(similar); }
     for (i = 0; i < home.errors.length; i++) { note.push(home.errors[i].source + ': ' + home.errors[i].message); }
     if (home.pending.length) { root.appendChild(RF.loading('Waiting for ' + home.pending.join(', '))); }
     if (note.length) { root.appendChild(RF.el('div.wrap', null, RF.el('div.note', null, note.join('  '))));}
@@ -1512,54 +1812,216 @@ RF.pages.home = function (root) {
   RF.loadListed(load);
 };
 
+/* What can be chosen that is the same for every kind of title. The server adds what it has found: [value, label, count]. */
+RF.ranges = [['1-12', '1 to 12 episodes'], ['13-26', '13 to 26 episodes'], ['27-52', '27 to 52 episodes'], ['53-100', '53 to 100 episodes'], ['101-', 'More than 100 episodes']];
+RF.points = [['9', '9 and up'], ['8', '8 and up'], ['7', '7 and up'], ['6', '6 and up'], ['5', '5 and up']];
+RF.orders = [['', 'Default order'], ['rating', 'Best rated'], ['year', 'Newest first'], ['title', 'Title A to Z'], ['new', 'Just added']];
+
+/* Keeps the cards that stay, so nothing flickers while more are being found. */
+RF.arrange = function (grid, items, showSource) {
+  var have = {}, node, i, key, card;
+  for (node = grid.firstChild; node; node = node.nextSibling) { have[node.rfKey] = node; }
+  for (i = 0; i < items.length; i++) {
+    key = items[i].source_id + '|' + items[i].id;
+    card = have[key] || RF.card(items[i], showSource);
+    card.rfKey = key;
+    if (grid.childNodes[i] !== card) { grid.insertBefore(card, grid.childNodes[i] || null); }
+  }
+  while (grid.childNodes.length > items.length) { grid.removeChild(grid.lastChild); }
+};
+
+/* Movies, TV Shows and Anime. Without a wish this is the list of the sources themselves, page by page. With one it is
+   what Rustflix knows about their titles, and that keeps growing while the page is open. */
 RF.catalogPage = function (type, title) {
   return function (root, route) {
-    var p = route.params;
-    var page = parseInt(p.page, 10) || 1;
-    var wrap = RF.el('div.wrap'), body = RF.el('div'), genreBox = RF.el('div'), sourceBox = RF.el('div');
-    function open(changes) {
-      var next = { source: p.source, genre: p.genre, sort: p.sort, page: '' }, key;
-      for (key in changes) { if (Object.prototype.hasOwnProperty.call(changes, key)) { next[key] = changes[key]; } }
-      RF.go('/' + route.name + RF.query(next));
+    var wish = {}, drops = [], choices = null, sources = [], siteGenres = [], found = null, timer = null, tries = 0, turn = 0;
+    var keys = ['q', 'genre', 'season', 'year', 'format', 'status', 'language', 'rating', 'episodes', 'source', 'hide', 'sort'];
+    var head = RF.el('div.head', null, RF.el('h1.title', null, title));
+    var bar = RF.el('div.filters', { role: 'group', 'aria-label': 'Filters' }), line = RF.el('div.found', { role: 'status' }), body = RF.el('div');
+    var word = RF.el('input.input', { type: 'search', placeholder: 'Find in ' + title, 'aria-label': 'Find in ' + title, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+    var many = { movie: ['movie', 'movies'], tv: ['series', 'series'], anime: ['anime', 'anime'] }[type];
+    keys.forEach(function (k) { wish[k] = route.params[k] || ''; });
+    wish.page = parseInt(route.params.page, 10) || 1;
+
+    /* The source alone is no wish: its own list shows everything it has. */
+    function wished() { return keys.some(function (k) { return k !== 'source' && wish[k]; }); }
+    function filtered() { return keys.some(function (k) { return k !== 'sort' && wish[k]; }); }
+    function count() { return found ? found.total + ' ' + many[found.total === 1 ? 0 : 1] : ''; }
+
+    function clear() {
+      keys.forEach(function (k) { wish[k] = ''; });
+      word.value = '';
+      drops.forEach(function (d) { d.set(''); });
+      apply();
     }
-    wrap.appendChild(RF.el('h1.title', null, title));
-    wrap.appendChild(RF.el('div.filters', null, [
-      sourceBox, genreBox,
-      RF.el('div', null, RF.select('Sort', [['', 'Default order'], ['title', 'Title A–Z'], ['year', 'Newest year']], p.sort || '', function (v) { open({ sort: v }); }))
-    ]));
-    wrap.appendChild(body);
-    root.appendChild(wrap);
-    RF.get('/api/sources', null, RF.live(function (error, sources) {
-      var options = [['', 'All sources']], i;
-      for (i = 0; !error && i < sources.length; i++) { options.push([sources[i].id, sources[i].name]); }
-      sourceBox.appendChild(RF.select('Source', options, p.source || '', function (v) { open({ source: v, genre: '' }); }));
-    }));
-    var load = function () {
-      RF.clear(body).appendChild(RF.ghost('grid'));
-      RF.get('/api/catalog', { type: type, source: p.source, genre: p.genre, sort: p.sort, page: page }, RF.live(function (error, data) {
-        var genres = [['', 'All genres']], i;
+    function apply() {
+      wish.page = 1;
+      remember();
+      load();
+    }
+    /* The address keeps the wishes for Back and for bookmarks, but one step back leaves the page. */
+    function remember() {
+      var all = {};
+      keys.forEach(function (k) { all[k] = wish[k]; });
+      all.page = wish.page > 1 ? wish.page : '';
+      history.replaceState(history.state, '', '/' + route.name + RF.query(all));
+    }
+    function add(key, name, list, extra, place) {
+      var o = extra || {}, d;
+      o.name = name;
+      o.value = wish[key];
+      o.choices = list;
+      o.change = function (value) { wish[key] = value; apply(); };
+      if (o.many) { o.found = function () { return found && wished() ? 'Show ' + count() : 'Done'; }; }
+      d = RF.drop(o);
+      drops.push(d);
+      (place || bar).appendChild(d.node);
+    }
+    /* Always the same choices, with the number of titles where the server knows it. */
+    function counted(fixed, key) {
+      return function () {
+        var numbers = {};
+        if (choices) { choices[key].forEach(function (c) { numbers[c[0]] = c[2]; }); }
+        return fixed.map(function (f) { return [f[0], f[1], numbers[f[0]] || 0]; });
+      };
+    }
+    function genres() {
+      var list = choices ? choices.genres.slice() : [], have = {};
+      list.forEach(function (g) { have[g[0]] = true; });
+      siteGenres.forEach(function (g) { if (!have[g.toLowerCase()]) { have[g.toLowerCase()] = true; list.push([g.toLowerCase(), g, 0]); } });
+      return list;
+    }
+    function refresh() { drops.forEach(function (d) { d.refresh(); }); }
+
+    function build() {
+      word.value = wish.q;
+      word.oninput = function () {
+        clearTimeout(RF.wordTimer);
+        RF.wordTimer = setTimeout(RF.live(function () { wish.q = word.value.replace(/^\s+|\s+$/g, ''); apply(); }), 350);
+      };
+      bar.appendChild(RF.el('span.find', null, [RF.icon('search'), word]));
+      add('genre', 'Genre', genres, { many: true, cloud: true });
+      if (type === 'anime') { add('season', 'Season', counted([['winter', 'Winter'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall']], 'seasons')); }
+      add('year', 'Year', function () { return choices ? choices.years : []; }, { cloud: true });
+      if (type === 'anime') { add('format', 'Type', counted([['series', 'Series'], ['film', 'Film'], ['ova', 'OVA'], ['ona', 'ONA'], ['special', 'Special']], 'formats')); }
+      if (type !== 'movie') { add('status', 'Status', counted([['airing', 'Airing'], ['finished', 'Finished'], ['upcoming', 'Upcoming']], 'statuses')); }
+      add('language', 'Language', counted([['dub', 'Dub'], ['sub', 'Sub']], 'languages'));
+      add('rating', 'Rating', function () { return RF.points; });
+      if (type !== 'movie') { add('episodes', 'Episodes', function () { return RF.ranges; }); }
+      if (sources.length > 1) { add('source', 'Source', function () { return sources.map(function (s) { return [s.id, s.name]; }); }); }
+      add('hide', 'Hide', function () { return [['watched', 'What I have watched'], ['list', 'What is in My List']]; }, { many: true });
+      add('sort', 'Default order', function () { return RF.orders; }, { plain: true, icon: 'sort' }, head);
+    }
+
+    function say() {
+      RF.clear(line);
+      if (found && wished()) {
+        line.appendChild(RF.el('b', null, count()));
+        if (found.learning && tries < 60) {
+          line.appendChild(RF.el('i.spin.tiny'));
+          line.appendChild(RF.el('span', null, found.unread ? 'Checking ' + found.unread + ' more' : 'Looking for more'));
+        } else if (found.learning) {
+          line.appendChild(RF.el('button', { type: 'button', onclick: function () { tries = 0; ask(turn, false); } }, 'Look for more'));
+        }
+      }
+      if (filtered()) { line.appendChild(RF.el('button.reset', { type: 'button', onclick: clear }, 'Clear all')); }
+    }
+
+    /* What Rustflix knows. Asked again every few seconds while it is still reading. */
+    function ask(mine, first) {
+      var q = { type: type, pages: wish.page };
+      keys.forEach(function (k) { q[k] = wish[k]; });
+      RF.get('/api/titles', q, RF.live(function (error, data) {
+        var grid;
+        if (mine !== turn) { return; }
+        if (error) { if (first) { RF.clear(body).appendChild(RF.failure(error, load)); } return; }
+        found = data;
+        tries++;
+        grid = body.querySelector('.grid.live');
+        if (!data.items.length) {
+          RF.clear(body).appendChild(data.learning && tries < 60 ? RF.loading('Looking through your sources') : RF.el('div.empty', null, [
+            RF.el('p', { style: 'margin-bottom:16px' }, 'Nothing fits all of these wishes.'), RF.el('button.btn', { type: 'button', onclick: clear }, 'Clear all')
+          ]));
+        } else {
+          if (!grid) {
+            RF.clear(body);
+            grid = body.appendChild(RF.el('div.grid.live'));
+            body.appendChild(RF.el('div.pager', null, RF.el('button.btn', { type: 'button', onclick: function () { wish.page++; remember(); ask(turn, false); } }, 'Load more')));
+          }
+          RF.arrange(grid, data.items, !wish.source && sources.length > 1);
+          body.lastChild.style.display = data.has_more ? '' : 'none';
+        }
+        say();
+        clearTimeout(timer);
+        if (data.learning && tries < 60) {
+          timer = setTimeout(RF.live(function () { if (!document.hidden) { ask(turn, false); } else { again(); } }), 2500);
+          if (tries % 4 === 0) { learn(); }
+        } else { learn(); }
+      }));
+    }
+    /* Nobody looks at the page right now. */
+    function again() { timer = setTimeout(RF.live(function () { if (document.hidden) { again(); } else { ask(turn, false); } }), 2500); }
+
+    function learn() {
+      RF.get('/api/titles/choices', { type: type }, RF.live(function (error, data) {
+        if (!error) { choices = data; refresh(); }
+      }));
+    }
+
+    /* The list of the sources, in their own order. */
+    function list(mine) {
+      RF.get('/api/catalog', { type: type, source: wish.source, page: wish.page }, RF.live(function (error, data) {
+        if (mine !== turn) { return; }
         RF.clear(body);
         if (error) { body.appendChild(RF.failure(error, load)); return; }
-        for (i = 0; i < data.genres.length; i++) { genres.push([data.genres[i], data.genres[i]]); }
-        if (p.genre && data.genres.indexOf(p.genre) < 0) { genres.push([p.genre, p.genre]); }
-        RF.clear(genreBox);
-        if (genres.length > 1) { genreBox.appendChild(RF.select('Genre', genres, p.genre || '', function (v) { open({ genre: v }); })); }
-        for (i = 0; i < data.errors.length; i++) { body.appendChild(RF.el('div.note', null, data.errors[i].source + ': ' + data.errors[i].message)); }
+        siteGenres = data.genres;
+        data.errors.forEach(function (e) { body.appendChild(RF.el('div.note', null, e.source + ': ' + e.message)); });
         if (data.items.length) {
-          RF.grid(body, data.items, !p.source);
+          RF.grid(body, data.items, !wish.source);
         } else {
-          body.appendChild(RF.el('div.empty', null, page > 1 ? 'Nothing on this page.' : 'Nothing here yet. Your sources list no ' + title.toLowerCase() + '.'));
+          body.appendChild(RF.el('div.empty', null, wish.page > 1 ? 'Nothing on this page.' : 'Nothing here yet. Your sources list no ' + title.toLowerCase() + '.'));
         }
-        if (page > 1 || data.has_more) {
+        if (wish.page > 1 || data.has_more) {
           body.appendChild(RF.el('div.pager', null, [
-            RF.el('button.btn', { type: 'button', disabled: page <= 1, onclick: function () { open({ page: page > 2 ? page - 1 : '' }); } }, 'Prev'),
-            RF.el('span', null, 'Page ' + page),
-            RF.el('button.btn', { type: 'button', disabled: !data.has_more, onclick: function () { open({ page: page + 1 }); } }, 'Next')
+            RF.el('button.btn', { type: 'button', disabled: wish.page <= 1, onclick: function () { turnPage(-1); } }, 'Prev'),
+            RF.el('span', null, 'Page ' + wish.page),
+            RF.el('button.btn', { type: 'button', disabled: !data.has_more, onclick: function () { turnPage(1); } }, 'Next')
           ]));
         }
+        learn();
       }));
+    }
+    function turnPage(by) {
+      RF.go('/' + route.name + RF.query({ source: wish.source, page: wish.page + by > 1 ? wish.page + by : '' }));
+    }
+
+    function load() {
+      turn++;
+      tries = 0;
+      clearTimeout(timer);
+      if (wished()) {
+        if (!body.querySelector('.grid.live')) { RF.clear(body).appendChild(RF.ghost('grid')); }
+        ask(turn, true);
+      } else {
+        found = null;
+        say();
+        RF.clear(body).appendChild(RF.ghost('grid'));
+        list(turn);
+      }
+    }
+
+    root.appendChild(RF.el('div.wrap', null, [head, bar, line, body]));
+    RF.leave = function () {
+      clearTimeout(timer);
+      clearTimeout(RF.wordTimer);
+      if (RF.closeMenu) { RF.closeMenu(); }
     };
-    load();
+    RF.get('/api/sources', null, RF.live(function (error, all) {
+      sources = error ? [] : all.filter(function (s) { return s.media_types.indexOf(type) >= 0; });
+      build();
+      remember();
+      load();
+    }));
   };
 };
 
@@ -2530,7 +2992,7 @@ RF.qr = function (text) {
 };
 
 /* 40-settings.js */
-/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. */
+/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. Others' Connections has a file of its own. */
 
 RF.loadSettings = function (done) {
   RF.get('/api/settings', null, function (error, data) {
@@ -2545,12 +3007,16 @@ RF.loadSettings = function (done) {
 
 RF.pages.settings = function (root, route) {
   var tab = route.parts[1] || 'connections';
-  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['devices', 'Devices'], ['playback', 'Playback'], ['diagnostics', 'Diagnostics']];
-  var body = RF.el('div'), bar = RF.el('div.subtabs'), i;
+  var tabs = [
+    ['connections', 'Connections', 'plug'], ['others', 'Others’ Connections', 'people'], ['folders', 'Local Folders', 'folder'],
+    ['devices', 'Devices', 'screens'], ['playback', 'Playback', 'screen'], ['diagnostics', 'Diagnostics', 'pulse']
+  ];
+  var body = RF.el('div.pane'), bar = RF.el('nav.subtabs', { 'aria-label': 'Settings' }), i;
   for (i = 0; i < tabs.length; i++) {
-    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, tabs[i][1]));
+    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, [RF.icon(tabs[i][2]), tabs[i][1]]));
+    if (tabs[i][0] === tab) { bar.lastChild.setAttribute('aria-current', 'page'); }
   }
-  root.appendChild(RF.el('div.wrap', { style: 'max-width:1000px' }, [RF.el('h1.title', null, 'Settings'), bar, body]));
+  root.appendChild(RF.el('div.wrap.settings', null, [RF.el('h1.title', null, 'Settings'), RF.el('div.split', null, [bar, body])]));
   /* On a phone the row of tabs is wider than the screen. */
   if (bar.querySelector('.on')) { bar.scrollLeft = bar.querySelector('.on').offsetLeft - 60; }
   body.appendChild(RF.loading());
@@ -2609,6 +3075,9 @@ RF.parseHeaders = function (text) {
   return out;
 };
 
+/* The first letter of a source as its badge. */
+RF.mono = function (name) { return RF.el('i.mono', { 'aria-hidden': 'true' }, name.charAt(0).toUpperCase()); };
+
 /* ---- Connections ---- */
 
 RF.tabs.connections = function (root) {
@@ -2661,7 +3130,6 @@ RF.tabs.connections = function (root) {
   }
 
   function row(c) {
-    var names = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
     var pill = RF.el('div', null, health(c.last_status));
     var enabled = RF.checkbox(' ', c.enabled, function (on) {
       RF.request('PUT', '/api/connections/' + c.id, { enabled: on }, function (error) { RF.toast(error ? error.message : c.name + (on ? ' is on' : ' is off')); });
@@ -2679,7 +3147,7 @@ RF.tabs.connections = function (root) {
     enabled.box.setAttribute('aria-label', c.name + ' is on');
     return RF.el('section.panel', null, [
       RF.el('div.conn', null, [
-        RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (names[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
+        RF.mono(c.name), RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (RF.kinds[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
         enabled,
         RF.el('div.btns', null, [
           test,
@@ -2963,14 +3431,14 @@ RF.tabs.folders = function (root) {
 
 /* ---- Devices: how another screen gets here ---- */
 
-RF.copy = function (text) {
+RF.copy = function (text, said) {
   var box = RF.el('textarea', { value: text, readonly: 'readonly', style: 'position:fixed;top:0;left:-999px' }), done = false;
   document.body.appendChild(box);
   box.focus();
   box.setSelectionRange(0, text.length);
   try { done = document.execCommand('copy'); } catch (e) { /* then it can still be typed */ }
   document.body.removeChild(box);
-  RF.toast(done ? 'Address copied' : text);
+  RF.toast(done ? said || 'Address copied' : text);
 };
 
 RF.tabs.devices = function (root) {
@@ -3108,6 +3576,166 @@ RF.tabs.diagnostics = function (root) {
   }));
 };
 
+/* 45-others.js */
+/* Settings: Others' Connections. Every Rustflix keeps its connections on its own device and shows those its owner has
+   chosen to the other ones in the same network. */
+
+RF.kinds = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
+
+RF.tabs.others = function (root) {
+  var devices = RF.el('div'), friend = RF.el('div'), mine = RF.el('div'), last = '', timer = null, looked = false;
+
+  /* A connection of somebody else, with the one button that matters. */
+  function offer(c, from) {
+    var button = RF.el('button.btn.small' + (c.have ? '' : '.main'), { type: 'button', disabled: c.have }, c.have ? [RF.icon('check'), 'Added'] : [RF.icon('plus'), 'Add']);
+    button.onclick = function () {
+      if (!RF.settings.risk_accepted) { RF.toast('First accept the note under Connections'); RF.go('/settings/connections'); return; }
+      RF.busy(button, 'Adding', function (done) {
+        RF.post('/api/connections', { kind: c.kind, name: c.name, blueprint: c.blueprint }, function (error) {
+          done();
+          if (error) { RF.toast(error.message); return; }
+          c.have = true;
+          button.className = 'btn small';
+          button.disabled = true;
+          RF.clear(button).appendChild(RF.icon('check'));
+          button.appendChild(document.createTextNode('Added'));
+          RF.toast(c.name + ' is now in your Rustflix');
+          last = '';
+          own();
+        });
+      });
+    };
+    return RF.el('div.offer', null, [
+      RF.mono(c.name),
+      RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, c.host + ' · ' + (RF.kinds[c.kind] || c.kind))]), button
+    ]);
+  }
+
+  function shelf(s, from) {
+    var n = s.connections.length;
+    return RF.el('section.panel.peer', null, [
+      RF.el('div.peer-head', null, [RF.el('i', null, RF.icon(from ? 'heart' : 'screens')), RF.el('div', null, [RF.el('h2', null, s.name), RF.el('span.muted', null, !n ? 'Shows no connections' : n === 1 ? '1 connection' : n + ' connections')])]),
+      RF.el('div', null, s.connections.map(function (c) { return offer(c, from); }))
+    ]);
+  }
+
+  function nobody() {
+    var address = RF.el('input.input', { type: 'text', placeholder: '192.168.1.20:8080', 'aria-label': 'Address of the other Rustflix', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var button = RF.el('button.btn', { type: 'submit' }, 'Look');
+    var form = RF.el('form.inline', { onsubmit: function (e) {
+      e.preventDefault();
+      if (!address.value) { address.focus(); return; }
+      RF.busy(button, 'Looking', function (done) {
+        RF.get('/api/nearby', { address: address.value }, RF.live(function (error, data) {
+          done();
+          if (error) { RF.toast(error.message); return; }
+          RF.clear(friend).appendChild(shelf(data.others[0]));
+        }));
+      });
+    } }, [address, button]);
+    return RF.el('section.panel.lonely', null, [
+      RF.el('div.radar', { 'aria-hidden': 'true' }, [RF.el('i'), RF.el('i'), RF.el('span', null, RF.icon('screens'))]),
+      RF.el('h2', null, looked ? 'No other Rustflix yet' : 'Looking around'),
+      RF.el('p', null, 'As soon as another PC or phone in this network runs Rustflix, it appears here with everything its owner shows.'),
+      RF.el('details', null, [RF.el('summary', null, 'It is running, but does not appear'), RF.el('p.muted', null, 'Some routers keep devices from finding each other. Then enter the address the other Rustflix shows under Devices.'), form])
+    ]);
+  }
+
+  function look() {
+    clearTimeout(timer);
+    RF.get('/api/nearby', null, RF.live(function (error, data) {
+      var now = JSON.stringify([error, data && data.others]);
+      /* Drawn anew only when something changed: an open field must keep what was typed. */
+      if (now !== last) {
+        last = now;
+        RF.clear(devices);
+        if (error) { devices.appendChild(RF.failure(error, look)); return; }
+        looked = true;
+        if (data.others.length) { data.others.forEach(function (s) { devices.appendChild(shelf(s)); }); } else { devices.appendChild(nobody()); }
+      }
+      timer = setTimeout(RF.live(look), 6000);
+    }));
+  }
+
+  /* What this device shows, and the same as a text for friends elsewhere. */
+  function own() {
+    RF.get('/api/connections', null, RF.live(function (error, rows) {
+      var name = RF.el('input.input', { type: 'text', maxlength: '40', value: RF.settings.device_name }), list = RF.el('div'), copy;
+      function shared() { return rows.filter(function (c) { return c.shared; }).length; }
+      function label() {
+        copy.disabled = !shared();
+        RF.clear(copy).appendChild(RF.icon('copy'));
+        copy.appendChild(document.createTextNode('Copy code for a friend'));
+      }
+      if (error) { RF.clear(mine).appendChild(RF.failure(error, own)); return; }
+      copy = RF.el('button.btn', { type: 'button', onclick: function () {
+        RF.get('/api/shared/code', null, function (problem, data) {
+          if (problem) { RF.toast(problem.message); return; }
+          RF.copy(data.code, 'Code copied. Send it to a friend.');
+        });
+      } });
+      name.onchange = function () {
+        RF.post('/api/settings', { device_name: name.value }, function (problem) {
+          RF.toast(problem ? problem.message : 'Others now see this device as ' + (name.value || 'its usual name'));
+          RF.loadSettings(function () {});
+        });
+      };
+      rows.forEach(function (c) {
+        var line = RF.checkbox(' ', c.shared, function (on) {
+          RF.request('PUT', '/api/connections/' + c.id, { shared: on }, function (problem) {
+            if (problem) { RF.toast(problem.message); line.box.checked = !on; return; }
+            c.shared = on;
+            label();
+            RF.toast(on ? 'Others in this network can see ' + c.name : c.name + ' is hidden again');
+          });
+        });
+        line.className += ' switch';
+        line.box.setAttribute('aria-label', 'Show ' + c.name + ' to others');
+        list.appendChild(RF.el('div.offer', null, [RF.mono(c.name), RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, c.base_url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''))]), line]));
+      });
+      label();
+      RF.clear(mine).appendChild(RF.el('section.panel', null, [
+        RF.el('h2', null, 'What you show to others'),
+        RF.el('p', null, rows.length ? 'Nothing is visible until you switch it on. Cookies, keys and what you watch always stay on this device.' : 'Once you have connections of your own, you choose here which of them others may see.'),
+        list, rows.length ? RF.el('div.half.top', null, [RF.el('div', null, RF.field('Name of this device', name))]) : null,
+        rows.length ? copy : null
+      ]));
+    }));
+  }
+
+  function fromFriend() {
+    var text = RF.el('textarea.input.code-in', { placeholder: 'RUSTFLIX1.…', 'aria-label': 'Code from a friend', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' });
+    var button = RF.el('button.btn', { type: 'submit' }, 'Look inside');
+    return RF.el('section.panel', null, [
+      RF.el('h2', null, 'A code from a friend'),
+      RF.el('p', null, 'Friends in another home can copy their connections as a text and send it with any messenger. Paste it here to see what is in it.'),
+      RF.el('form', { onsubmit: function (e) {
+        e.preventDefault();
+        if (!text.value) { text.focus(); return; }
+        if (!RF.settings.risk_accepted) { RF.toast('First accept the note under Connections'); RF.go('/settings/connections'); return; }
+        RF.busy(button, 'Reading', function (done) {
+          RF.post('/api/shared/code', { code: text.value }, RF.live(function (error, data) {
+            done();
+            if (error) { RF.toast(error.message); return; }
+            text.value = '';
+            RF.clear(friend).appendChild(shelf(data, true));
+          }));
+        });
+      } }, [text, button])
+    ]);
+  }
+
+  root.appendChild(RF.el('p.lead', null, 'See what other people in your home have connected and add it with one click. There is no server in between: every connection stays on the device of its owner.'));
+  root.appendChild(devices);
+  root.appendChild(friend);
+  root.appendChild(mine);
+  root.appendChild(fromFriend());
+  RF.leave = function () { clearTimeout(timer); };
+  devices.appendChild(nobody());
+  look();
+  own();
+};
+
 /* 90-start.js */
 /* Startup. */
 window.onpopstate = function () { RF.render(); };
@@ -3122,6 +3750,6 @@ document.addEventListener('keydown', function (e) {
 }, false);
 document.addEventListener('touchstart', function () { document.documentElement.className = ''; }, false);
 
-RF.loadSettings(function () { RF.render(); });
+RF.loadSettings(function () { RF.loadPeople(function () { RF.render(); }); });
 
 }());

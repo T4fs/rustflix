@@ -1,4 +1,4 @@
-/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. */
+/* Settings: Connections, Local Folders, Devices, Playback, Diagnostics. Others' Connections has a file of its own. */
 
 RF.loadSettings = function (done) {
   RF.get('/api/settings', null, function (error, data) {
@@ -13,12 +13,16 @@ RF.loadSettings = function (done) {
 
 RF.pages.settings = function (root, route) {
   var tab = route.parts[1] || 'connections';
-  var tabs = [['connections', 'Connections'], ['folders', 'Local Folders'], ['devices', 'Devices'], ['playback', 'Playback'], ['diagnostics', 'Diagnostics']];
-  var body = RF.el('div'), bar = RF.el('div.subtabs'), i;
+  var tabs = [
+    ['connections', 'Connections', 'plug'], ['others', 'Others’ Connections', 'people'], ['folders', 'Local Folders', 'folder'],
+    ['devices', 'Devices', 'screens'], ['playback', 'Playback', 'screen'], ['diagnostics', 'Diagnostics', 'pulse']
+  ];
+  var body = RF.el('div.pane'), bar = RF.el('nav.subtabs', { 'aria-label': 'Settings' }), i;
   for (i = 0; i < tabs.length; i++) {
-    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, tabs[i][1]));
+    bar.appendChild(RF.link('a.pill' + (tabs[i][0] === tab ? '.on' : ''), '/settings/' + tabs[i][0], {}, [RF.icon(tabs[i][2]), tabs[i][1]]));
+    if (tabs[i][0] === tab) { bar.lastChild.setAttribute('aria-current', 'page'); }
   }
-  root.appendChild(RF.el('div.wrap', { style: 'max-width:1000px' }, [RF.el('h1.title', null, 'Settings'), bar, body]));
+  root.appendChild(RF.el('div.wrap.settings', null, [RF.el('h1.title', null, 'Settings'), RF.el('div.split', null, [bar, body])]));
   /* On a phone the row of tabs is wider than the screen. */
   if (bar.querySelector('.on')) { bar.scrollLeft = bar.querySelector('.on').offsetLeft - 60; }
   body.appendChild(RF.loading());
@@ -77,6 +81,9 @@ RF.parseHeaders = function (text) {
   return out;
 };
 
+/* The first letter of a source as its badge. */
+RF.mono = function (name) { return RF.el('i.mono', { 'aria-hidden': 'true' }, name.charAt(0).toUpperCase()); };
+
 /* ---- Connections ---- */
 
 RF.tabs.connections = function (root) {
@@ -129,7 +136,6 @@ RF.tabs.connections = function (root) {
   }
 
   function row(c) {
-    var names = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
     var pill = RF.el('div', null, health(c.last_status));
     var enabled = RF.checkbox(' ', c.enabled, function (on) {
       RF.request('PUT', '/api/connections/' + c.id, { enabled: on }, function (error) { RF.toast(error ? error.message : c.name + (on ? ' is on' : ' is off')); });
@@ -147,7 +153,7 @@ RF.tabs.connections = function (root) {
     enabled.box.setAttribute('aria-label', c.name + ' is on');
     return RF.el('section.panel', null, [
       RF.el('div.conn', null, [
-        RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (names[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
+        RF.mono(c.name), RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, (RF.kinds[c.kind] || c.kind) + ' · ' + c.base_url), pill]),
         enabled,
         RF.el('div.btns', null, [
           test,
@@ -431,14 +437,14 @@ RF.tabs.folders = function (root) {
 
 /* ---- Devices: how another screen gets here ---- */
 
-RF.copy = function (text) {
+RF.copy = function (text, said) {
   var box = RF.el('textarea', { value: text, readonly: 'readonly', style: 'position:fixed;top:0;left:-999px' }), done = false;
   document.body.appendChild(box);
   box.focus();
   box.setSelectionRange(0, text.length);
   try { done = document.execCommand('copy'); } catch (e) { /* then it can still be typed */ }
   document.body.removeChild(box);
-  RF.toast(done ? 'Address copied' : text);
+  RF.toast(done ? said || 'Address copied' : text);
 };
 
 RF.tabs.devices = function (root) {

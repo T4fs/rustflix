@@ -1,9 +1,13 @@
 //! The JSON API the web interface talks to. Every source looks the same from here.
 
 mod browse;
+mod discover;
 mod manage;
+mod people;
 mod play;
 
+pub use browse::{fetch_catalog, fetch_details, fetch_search};
+pub use manage::without_secrets;
 pub use play::embedded_subtitle;
 
 use crate::{
@@ -22,6 +26,8 @@ pub fn routes() -> Router<App> {
         .route("/api/sources", get(browse::list_sources))
         .route("/api/home", get(browse::home))
         .route("/api/catalog", get(browse::catalog))
+        .route("/api/titles", get(discover::titles))
+        .route("/api/titles/choices", get(discover::choices))
         .route("/api/search", get(browse::search))
         .route("/api/details", get(browse::details))
         .route("/api/seasons", get(browse::seasons))
@@ -32,6 +38,11 @@ pub fn routes() -> Router<App> {
         .route("/api/progress", get(play::item_progress).post(play::save_progress).delete(play::hide_progress))
         .route("/api/mylist", get(play::my_list).post(play::add_to_list).delete(play::remove_from_list))
         .route("/api/transcode/stop", post(play::stop_transcode))
+        .route("/api/profiles", get(people::profiles).post(people::add_profile))
+        .route("/api/profiles/{id}", put(people::change_profile).delete(people::delete_profile))
+        .route("/api/shared", get(people::shared))
+        .route("/api/shared/code", get(people::code).post(people::read_code))
+        .route("/api/nearby", get(people::nearby))
         .route("/api/settings", get(manage::settings).post(manage::save_settings))
         .route("/api/connections", get(manage::connections).post(manage::add_connection))
         .route("/api/connections/accept-risk", post(manage::accept_risk))

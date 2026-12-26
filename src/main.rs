@@ -52,7 +52,7 @@ fn banner(app: &App, port: u16, mdns: bool) {
         "not included in this build".into()
     };
     let line = "-".repeat(58);
-    println!("\n{line}\n  RUSTFLIX {}\n{line}", env!("CARGO_PKG_VERSION"));
+    println!("\n{line}\n  RUSTFLIX {}\n{line}", env!("RUSTFLIX_VERSION"));
     println!("  This PC        http://localhost:{port}");
     println!("  Other devices  {lan}");
     if mdns {

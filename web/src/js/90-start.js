@@ -11,4 +11,4 @@ document.addEventListener('keydown', function (e) {
 }, false);
 document.addEventListener('touchstart', function () { document.documentElement.className = ''; }, false);
 
-RF.loadSettings(function () { RF.render(); });
+RF.loadSettings(function () { RF.loadPeople(function () { RF.render(); }); });

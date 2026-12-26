@@ -297,10 +297,11 @@ public final class MainActivity extends Activity {
         if (open && Server.port == 0) { begin(); }
     }
 
-    /** The video on this phone pauses; what other devices watch does not. */
-    @Override protected void onPause() {
+    /** Out of sight, the video on this phone pauses; what other devices watch does not. */
+    @Override protected void onStop() {
+        web.evaluateJavascript("[].forEach.call(document.querySelectorAll('video'), function (v) { v.pause(); })", null);
         web.onPause();
-        super.onPause();
+        super.onStop();
     }
 
     @Override protected void onDestroy() {

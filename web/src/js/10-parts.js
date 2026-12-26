@@ -41,6 +41,9 @@ RF.nav = function (route) {
     bar.appendChild(RF.searchForm);
     RF.gear = RF.link('a.gear', '/settings', { 'aria-label': 'Settings' }, [RF.draw('0 0 24 24', 'line', [['path', { d: 'M10.2 5.4L10.6 2.9A9.2 9.2 0 0 1 13.4 2.9L13.8 5.4A6.8 6.8 0 0 1 15.4 6.1L17.4 4.6A9.2 9.2 0 0 1 19.4 6.6L17.9 8.6A6.8 6.8 0 0 1 18.6 10.2L21.1 10.6A9.2 9.2 0 0 1 21.1 13.4L18.6 13.8A6.8 6.8 0 0 1 17.9 15.4L19.4 17.4A9.2 9.2 0 0 1 17.4 19.4L15.4 17.9A6.8 6.8 0 0 1 13.8 18.6L13.4 21.1A9.2 9.2 0 0 1 10.6 21.1L10.2 18.6A6.8 6.8 0 0 1 8.6 17.9L6.6 19.4A9.2 9.2 0 0 1 4.6 17.4L6.1 15.4A6.8 6.8 0 0 1 5.4 13.8L2.9 13.4A9.2 9.2 0 0 1 2.9 10.6L5.4 10.2A6.8 6.8 0 0 1 6.1 8.6L4.6 6.6A9.2 9.2 0 0 1 6.6 4.6L8.6 6.1A6.8 6.8 0 0 1 10.2 5.4z' }], ['circle', { cx: 12, cy: 12, r: 2.9 }]])]);
     bar.appendChild(RF.gear);
+    /* The face of whoever is watching leads to the others. */
+    RF.meLink = RF.link('a.me', '/profiles', { 'aria-label': 'Change profile' }, []);
+    bar.appendChild(RF.meLink);
     RF.dockTabs = tabs.map(function (tab) {
       return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
     });
@@ -52,6 +55,12 @@ RF.nav = function (route) {
     RF.dockTabs[i].className = tabs[i][2] === route.name ? 'tab on' : 'tab';
     if (tabs[i][2] === route.name) { RF.dockTabs[i].setAttribute('aria-current', 'page'); on = RF.dockTabs[i]; } else { RF.dockTabs[i].removeAttribute('aria-current'); }
   }
+  RF.meLink.className = RF.me ? 'me' : 'me hidden';
+  if (RF.me && RF.meLink.getAttribute('data-face') !== RF.me.avatar) {
+    RF.meLink.setAttribute('data-face', RF.me.avatar);
+    RF.clear(RF.meLink).appendChild(RF.face(RF.me.avatar));
+  }
+  if (RF.me) { RF.meLink.setAttribute('title', RF.me.name); }
   RF.glass.select(on);
   RF.gear.className = route.name === 'settings' ? 'gear on' : 'gear';
   if (route.name !== 'search' && document.activeElement !== RF.searchBox) { RF.searchBox.value = ''; }
@@ -112,13 +121,15 @@ RF.facts = function (c, first) {
 
 /* `rank` puts a large number beside the cover. */
 RF.card = function (c, showSource, rank) {
-  var art = RF.picture(c.poster, c.title), facts = [RF.typeName(c.media_type)];
+  var art = RF.picture(c.poster, c.title), facts = c.fit ? [RF.el('em.fit', null, c.fit + '% match')] : [RF.typeName(c.media_type)];
   if (c.year) { facts.push(c.year); }
   if (showSource && c.source_name) { facts.push(c.source_name); }
+  /* Text and elements with a dot between them. */
+  facts = facts.reduce(function (list, f) { return list.length ? list.concat(' · ', f) : [f]; }, []);
   if (c.badge) { art.appendChild(RF.el('span.badge', null, c.badge)); }
   if (c.rating) { art.appendChild(RF.star(c.rating, 'span.score')); }
   return RF.link('a.card' + (rank ? '.rank' : '') + (rank > 9 ? '.two' : ''), RF.watchPath(c.source_id, c.id), { title: c.title }, [
-    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts.join(' · '))
+    rank ? RF.el('span.num', { 'aria-hidden': 'true' }, rank) : null, art, RF.el('span.name', null, c.title), RF.el('span.sub', null, facts)
   ]);
 };
 

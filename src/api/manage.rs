@@ -47,6 +47,8 @@ pub struct Settings {
     ffmpeg: &'static str,
     ffmpeg_problem: Option<String>,
     can_install_ffmpeg: bool,
+    /// How the other Rustflixes in this network see this one.
+    device_name: String,
 }
 
 fn lan_url(app: &App) -> Option<String> {
@@ -78,6 +80,7 @@ pub async fn settings(State(app): State<App>, Extension(local): Extension<FromTh
             _ => None,
         },
         can_install_ffmpeg: install::winget().is_some(),
+        device_name: crate::nearby::own_name(&app),
     })
 }
 
@@ -100,6 +103,7 @@ pub struct SettingsPatch {
     playback_mode: Option<String>,
     debug_overlay: Option<bool>,
     remote_access: Option<bool>,
+    device_name: Option<String>,
 }
 
 /// These settings decide which program the server runs, so only a plain local path to the expected program counts.
@@ -141,6 +145,7 @@ pub async fn save_settings(
         ("browser_path", &p.browser_path),
         ("transcode_quality", &p.transcode_quality),
         ("playback_mode", &p.playback_mode),
+        ("device_name", &p.device_name),
     ];
     for (key, value) in texts {
         if let Some(v) = value {
@@ -179,7 +184,7 @@ pub async fn accept_risk(State(app): State<App>) -> Result<Json<Value>> {
     Ok(Json(json!({ "risk_accepted": at })))
 }
 
-fn require_acceptance(app: &App) -> Result<()> {
+pub fn require_acceptance(app: &App) -> Result<()> {
     if app.db.setting::<i64>("risk_accepted").is_some() { Ok(()) } else { Err(AppError::RiskNotAccepted) }
 }
 
@@ -239,6 +244,7 @@ pub async fn add_connection(State(app): State<App>, Json(c): Json<NewConnection>
 pub struct ConnectionPatch {
     name: Option<String>,
     enabled: Option<bool>,
+    shared: Option<bool>,
     priority: Option<i64>,
     blueprint: Option<Value>,
 }
@@ -249,6 +255,7 @@ pub async fn update_connection(
     Json(p): Json<ConnectionPatch>,
 ) -> Result<Json<ConnectionRow>> {
     let mut row = app.db.connection(id)?;
+    let changed = p.blueprint.as_ref().is_some_and(|b| *b != row.blueprint);
     if let Some(b) = p.blueprint {
         draft(&app, &row.kind, &b)?;
         row.base_url = base_url(&b)?;
@@ -258,9 +265,14 @@ pub async fn update_connection(
         row.name = n.chars().take(60).collect();
     }
     row.enabled = p.enabled.unwrap_or(row.enabled);
+    row.shared = p.shared.unwrap_or(row.shared);
     row.priority = p.priority.unwrap_or(row.priority);
     app.db.update_connection(&row)?;
     forget(&app, &row.source_id());
+    if changed {
+        // Read with other rules, so it may have been wrong.
+        app.db.forget_titles(&row.source_id())?;
+    }
     Ok(Json(app.db.connection(id)?))
 }
 
@@ -295,7 +307,7 @@ pub async fn check_connection(State(app): State<App>, Path(id): Path<i64>) -> Re
 }
 
 /// Cookies and tokens are secrets, so a shared blueprint leaves them out unless asked.
-fn without_secrets(mut blueprint: Value) -> Value {
+pub fn without_secrets(mut blueprint: Value) -> Value {
     if let Some(h) = blueprint.get_mut("headers").and_then(Value::as_object_mut) {
         h.retain(|k, _| !matches!(k.to_lowercase().as_str(), "cookie" | "authorization" | "x-api-key"));
     }
@@ -507,7 +519,7 @@ pub async fn diagnostics(State(app): State<App>, headers: HeaderMap) -> Result<J
     let dir = app.cfg.cache_dir.clone();
     let cache = tokio::task::spawn_blocking(move || folder_size(&dir)).await.unwrap_or(0);
     Ok(Json(json!({
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": env!("RUSTFLIX_VERSION"),
         "lan_url": lan_url(&app),
         "ffmpeg": shown(&tools.ffmpeg),
         "ffmpeg_version": tools.ffmpeg_version,

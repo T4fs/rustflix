@@ -65,7 +65,12 @@ impl Server {
         app.set_port(port);
         app.find_tools().await;
         spawn_reaper(&app);
-        let mdns = if use_mdns { Mdns::announce(discovery::lan_ip(), port) } else { None };
+        crate::learn::spawn(&app);
+        let ip = discovery::lan_ip();
+        let mdns = if use_mdns { Mdns::announce(ip, port) } else { None };
+        if let Some(m) = &mdns {
+            m.meet(&app, ip, port);
+        }
         Ok(Self { app, port, listener, mdns })
     }
 

@@ -8,7 +8,8 @@ RF.icons = {
   plus: 'M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z',
   check: 'M9.5 18.5L3 12l2.2-2.2 4.3 4.3 9.3-9.3L21 7z',
   left: 'M15.5 3.5L18 6l-6 6 6 6-2.5 2.5L7 12z',
-  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z'
+  right: 'M8.5 3.5L6 6l6 6-6 6 2.5 2.5L17 12z',
+  down: 'M3.5 8.5L6 6l6 6 6-6 2.5 2.5L12 17z'
 };
 
 /* Drawn as outlines, for the dock. */
@@ -20,7 +21,17 @@ RF.outlines = {
   mark: 'M6.5 4h11v16.5L12 16.5l-5.5 4z',
   folder: 'M3.5 6h6l2 2.5h9V19h-17z',
   globe: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17',
-  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5'
+  screens: 'M3 5h13v9.5H3zM6.5 18h6M9.5 14.5V18M18 9.5h3.5V20H15v-2.5',
+  pen: 'M4.5 19.5l1-4.3L16 4.7a2 2 0 0 1 2.9 0l.4.4a2 2 0 0 1 0 2.9L8.8 18.5zM14 6.7l3.3 3.3',
+  people: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 19.5c0-3.5 2.9-5.5 6.5-5.5s6.5 2 6.5 5.5M16 5a3.3 3.3 0 0 1 0 6.2M18 14.3c2.2.7 3.5 2.5 3.5 5.2',
+  plug: 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4',
+  screen: 'M3.5 5h17v11.5h-17zM10 8.3l4.5 2.5-4.5 2.5zM8.5 20h7',
+  pulse: 'M3 12.5h4L9.8 6l4 13 2.7-6.5H21',
+  sort: 'M7 5v14M3.5 15.5L7 19l3.5-3.5M13 6.5h7.5M13 12h5.5M13 17.5h3',
+  funnel: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  key: 'M8 15.5a4 4 0 1 1 3.4-6.1L20 9.5V13h-2.5v2.5H14V13h-2.3A4 4 0 0 1 8 15.5zM7.5 11.5h.01'
 };
 
 RF.icon = function (name) {
@@ -178,6 +189,10 @@ RF.leave = null;
 
 RF.render = function () {
   var route = RF.parsePath();
+  if (RF.askWho() && route.name !== 'profiles') {
+    history.replaceState(history.state, '', '/profiles' + RF.query({ to: location.pathname + location.search }));
+    route = RF.parsePath();
+  }
   var page = RF.pages[route.name] || RF.pages.home;
   var root = document.getElementById('page');
   if (RF.leave) { RF.leave(); RF.leave = null; }

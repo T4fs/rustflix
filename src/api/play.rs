@@ -17,6 +17,7 @@ use crate::{
         image::{convert, hex_digest, jpeg_response, not_modified, snap_width, write_cache},
         registry::{Kind, Remote, Target},
     },
+    profiles::Viewer,
     state::App,
 };
 use axum::{
@@ -213,6 +214,14 @@ pub async fn streams(State(app): State<App>, Query(q): Query<StreamQuery>) -> Re
         return Err(e);
     }
     out.truncate(24);
+    // Now it is known in which languages this title can be heard, which the filters want to know.
+    let mut heard: Vec<AudioKind> = Vec::new();
+    for a in out.iter().filter_map(|p| p.audio) {
+        if !heard.contains(&a) {
+            heard.push(a);
+        }
+    }
+    let _ = app.db.note_audio(&q.source, &q.item, &heard);
     let found = start.elapsed().as_secs_f32();
     let out = best_first(&app, &q.source, out).await;
     if out.len() > 1 {
@@ -499,11 +508,11 @@ fn own_picture(url: Option<String>) -> Option<String> {
     url.filter(|u| u.starts_with("/api/proxy/image?") || u.starts_with("/api/local/"))
 }
 
-pub async fn item_progress(State(app): State<App>, Query(q): Query<ItemQuery>) -> Result<Json<Vec<Progress>>> {
-    Ok(Json(app.db.item_progress(&q.source, &q.item)?))
+pub async fn item_progress(State(app): State<App>, Viewer(profile): Viewer, Query(q): Query<ItemQuery>) -> Result<Json<Vec<Progress>>> {
+    Ok(Json(app.db.item_progress(profile, &q.source, &q.item)?))
 }
 
-pub async fn save_progress(State(app): State<App>, Json(mut p): Json<Progress>) -> Result<StatusCode> {
+pub async fn save_progress(State(app): State<App>, Viewer(profile): Viewer, Json(mut p): Json<Progress>) -> Result<StatusCode> {
     let sane = |x: f64| x.is_finite() && (0.0..=864_000.0).contains(&x);
     if p.source_id.is_empty() || p.item_id.is_empty() || p.title.is_empty() || !sane(p.position_secs) || !sane(p.duration_secs) {
         return Err(AppError::BadRequest("Incomplete progress".into()));
@@ -514,30 +523,31 @@ pub async fn save_progress(State(app): State<App>, Json(mut p): Json<Progress>) 
     }
     // The credits count as watched.
     p.completed |= p.duration_secs > 60.0 && p.position_secs >= p.duration_secs * 0.93;
-    app.db.save_progress(&p)?;
+    app.touch();
+    app.db.save_progress(profile, &p)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub async fn hide_progress(State(app): State<App>, Query(q): Query<ItemQuery>) -> Result<StatusCode> {
-    app.db.hide_progress(&q.source, &q.item)?;
+pub async fn hide_progress(State(app): State<App>, Viewer(profile): Viewer, Query(q): Query<ItemQuery>) -> Result<StatusCode> {
+    app.db.hide_progress(profile, &q.source, &q.item)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub async fn my_list(State(app): State<App>) -> Result<Json<Vec<ListEntry>>> {
-    Ok(Json(app.db.my_list()?))
+pub async fn my_list(State(app): State<App>, Viewer(profile): Viewer) -> Result<Json<Vec<ListEntry>>> {
+    Ok(Json(app.db.my_list(profile)?))
 }
 
-pub async fn add_to_list(State(app): State<App>, Json(mut e): Json<ListEntry>) -> Result<StatusCode> {
+pub async fn add_to_list(State(app): State<App>, Viewer(profile): Viewer, Json(mut e): Json<ListEntry>) -> Result<StatusCode> {
     if e.source_id.is_empty() || e.item_id.is_empty() || e.title.is_empty() {
         return Err(AppError::BadRequest("Incomplete entry".into()));
     }
     e.poster_url = own_picture(e.poster_url);
-    app.db.add_to_list(&e)?;
+    app.db.add_to_list(profile, &e)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-pub async fn remove_from_list(State(app): State<App>, Query(q): Query<ItemQuery>) -> Result<StatusCode> {
-    app.db.remove_from_list(&q.source, &q.item)?;
+pub async fn remove_from_list(State(app): State<App>, Viewer(profile): Viewer, Query(q): Query<ItemQuery>) -> Result<StatusCode> {
+    app.db.remove_from_list(profile, &q.source, &q.item)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

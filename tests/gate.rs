@@ -417,6 +417,130 @@ async fn sniffer_finds_streams_that_only_scripts_request() {
     assert!(left.len() <= 1, "profiles are deleted: {left:?}");
 }
 
+// ---- profiles, filters, suggestions and sharing ------------------------------------------------------
+
+#[tokio::test]
+async fn every_profile_has_its_own_progress_and_list() {
+    let s = Server::start().await;
+    let people = s.json("/api/profiles").await;
+    assert_eq!((text(&people, "/profiles/0/name"), &people["current"]), ("Me", &people["profiles"][0]["id"]));
+    let mia: Value = s.post("/api/profiles", json!({"name": " Mia ", "avatar": "cat"})).await.json().await.unwrap();
+    assert_eq!(text(&mia, "/name"), "Mia");
+    let cookie = format!("theme=dark; rf-profile={}", mia["id"]);
+    let ask = async |method: &str, path: &str, cookie: &str, body: Value| -> Value {
+        let r = s.request(method, path).header(header::COOKIE, cookie).json(&body).send().await.unwrap();
+        let text = r.text().await.unwrap();
+        serde_json::from_str(&text).unwrap_or(Value::Null)
+    };
+    let p = json!({"source_id": "conn-1", "item_id": "/tv/x", "episode_id": "1", "title": "X", "media_type": "tv", "position_secs": 600, "duration_secs": 1400});
+    ask("POST", "/api/progress", &cookie, p).await;
+    ask("POST", "/api/mylist", &cookie, json!({"source_id": "conn-1", "item_id": "/tv/y", "title": "Y", "media_type": "tv"})).await;
+    let home = async |cookie: &str| ask("GET", "/api/home", cookie, Value::Null).await["continue_watching"].as_array().unwrap().len();
+    assert_eq!((home(&cookie).await, home("").await, home("rf-profile=999").await), (1, 0, 0), "an unknown profile is the first one");
+    assert_eq!(ask("GET", "/api/mylist", &cookie, Value::Null).await.as_array().unwrap().len(), 1);
+    assert_eq!(s.json("/api/mylist").await, json!([]));
+    let changed = ask("PUT", &format!("/api/profiles/{}", mia["id"]), "", json!({"name": "Mia B.", "avatar": "owl"})).await;
+    assert_eq!((text(&changed, "/name"), text(&changed, "/avatar")), ("Mia B.", "owl"));
+    let gone = s.request("DELETE", &format!("/api/profiles/{}", mia["id"])).send().await.unwrap();
+    assert_eq!(gone.status(), 204);
+    let last = s.request("DELETE", &format!("/api/profiles/{}", people["current"])).send().await.unwrap();
+    assert_eq!(last.status(), 400, "one has to stay");
+}
+
+#[tokio::test]
+async fn filters_and_suggestions_know_what_the_pages_say() {
+    let s = Server::start().await;
+    s.accept_risk().await;
+    let r = s.post("/api/connections/inspect", json!({"url": s.site, "allow_private_network": true})).await;
+    let c = s.connect("site", &r.json::<Value>().await.unwrap()["blueprint"]).await;
+    s.json("/api/home").await;
+    // The lists say in which year a film was made but nothing about genres, so what may fit is read while somebody waits.
+    let wish = "/api/titles?type=movie&genre=mystery&season=spring&status=finished&year=2003&sort=title";
+    let mut found = s.json(wish).await;
+    assert_eq!((found["total"].as_u64(), found["learning"].as_bool()), (Some(0), Some(true)), "{found:#}");
+    for round in 1..=12 {
+        rustflix::learn::step(&s.app).await;
+        found = s.json(wish).await;
+        assert!(round < 3 || found["total"].as_u64().unwrap() > 0, "something is there within three steps: {found:#}");
+    }
+    assert!(found["total"].as_u64().unwrap() >= 5 && found["learning"] == true, "this site always has more: {found:#}");
+    assert_eq!((text(&found, "/items/0/facts/status"), found["items"][0]["year"].as_i64()), ("finished", Some(2003)));
+    let choices = s.json("/api/titles/choices?type=movie").await;
+    let (known, read) = (choices["known"].as_u64().unwrap(), choices["read"].as_u64().unwrap());
+    assert!(known > 100 && read == found["total"].as_u64().unwrap() && read < known / 10, "nothing else was read: {choices:#}");
+    assert_eq!(s.json("/api/titles?type=movie&genre=western").await["total"], 0);
+    assert_eq!(s.json(&format!("/api/titles?type=movie&source={c}&q=title%201&sort=title")).await["items"][0]["title"], "Title 1");
+
+    // Suggestions follow what was watched, and leave it out.
+    assert_eq!(s.json("/api/home").await["suggestions"]["items"], json!([]));
+    let p = json!({"source_id": c, "item_id": "/movie/title-1", "title": "Title 1", "media_type": "movie", "position_secs": 5000, "duration_secs": 5400});
+    s.post("/api/progress", p).await;
+    // With nobody at a filter, the page of what was watched is read before all others.
+    tokio::time::sleep(Duration::from_secs(16)).await;
+    rustflix::learn::step(&s.app).await;
+    let home = s.json("/api/home").await;
+    let items = home["suggestions"]["items"].as_array().unwrap();
+    assert!(items.len() >= 10 && items.iter().all(|i| i["title"] != "Title 1" && i["fit"].as_u64().is_some_and(|f| f >= 50)), "{home:#}");
+    assert!(!items[0]["genres"].as_array().unwrap().is_empty(), "titles whose page is known come first");
+}
+
+#[tokio::test]
+async fn connections_are_shown_to_others_only_when_shared_and_without_secrets() {
+    let (a, b) = (Server::start().await, Server::start().await);
+    a.accept_risk().await;
+    b.accept_risk().await;
+    let bp = json!({"display_name": "Films", "base_url": "https://films.example.com", "headers": {"Cookie": "session=1", "Referer": "https://films.example.com/"},
+        "allow_private_network": true, "extractors": {"cards": "div.card"}});
+    let id = a.connect("site", &bp).await.replace("conn-", "");
+    let address = a.base.replace("http://", "");
+    let look = async || b.json(&format!("/api/nearby?address={address}")).await;
+    assert_eq!(look().await["others"][0]["connections"], json!([]), "nothing is shown before the owner says so");
+    let put = a.request("PUT", &format!("/api/connections/{id}")).json(&json!({"shared": true})).send().await.unwrap();
+    assert_eq!(put.status(), 200);
+    a.post("/api/settings", json!({"device_name": "Living room"})).await;
+    let seen = look().await;
+    let offer = &seen["others"][0]["connections"][0];
+    assert_eq!((text(&seen, "/others/0/name"), text(offer, "/host"), offer["have"].as_bool()), ("Living room", "films.example.com", Some(false)));
+    assert!(!seen.to_string().contains("session") && offer["blueprint"].get("allow_private_network").is_none(), "{seen:#}");
+    // One click: the offer is a complete connection.
+    b.connect("site", &offer["blueprint"]).await;
+    assert_eq!(look().await["others"][0]["connections"][0]["have"], true);
+
+    // The same as a text for a friend.
+    let code = a.json("/api/shared/code").await;
+    let read = b.post("/api/shared/code", json!({"code": format!("look at this: {}", text(&code, "/code"))})).await;
+    assert_eq!(text(&read.json::<Value>().await.unwrap(), "/connections/0/name"), "Films");
+    assert_eq!(b.post("/api/shared/code", json!({"code": "hello"})).await.status(), 400);
+    // Only addresses at home are asked.
+    assert_eq!(b.get("/api/nearby?address=8.8.8.8:80").await.status(), 403);
+    assert_eq!(a.get(&format!("/api/nearby?address={address}")).await.status(), 400, "that is itself");
+}
+
+/// Announces itself in the network this machine is in, so it only runs when asked for: `cargo test -- --ignored`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "uses the network"]
+async fn two_rustflixes_in_one_network_find_each_other() {
+    let start = async |name: &str| {
+        let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("nearby-{:016x}", rand::random::<u64>()));
+        let cfg = rustflix::config::Config { host: "0.0.0.0".into(), port: 0, cache_dir: dir.join("cache"), data_dir: dir, mdns: true, folders: Vec::new() };
+        let server = rustflix::server::Server::start(cfg).await.unwrap();
+        assert!(server.announced(), "no network here");
+        let app = server.app.clone();
+        app.db.set_setting("device_name", &name).unwrap();
+        tokio::spawn(async move { server.run(std::future::pending()).await.unwrap() });
+        app
+    };
+    let (kitchen, attic) = (start("Kitchen").await, start("Attic").await);
+    let names = async |app| rustflix::nearby::others(app).await.into_iter().map(|s| s.name).collect::<Vec<_>>();
+    for _ in 0..80 {
+        if names(&kitchen).await == ["Attic"] && names(&attic).await == ["Kitchen"] {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    panic!("Kitchen sees {:?}, Attic sees {:?}", kitchen.peers(), attic.peers());
+}
+
 // ---- phase 6 ------------------------------------------------------------------------------------
 
 #[tokio::test]

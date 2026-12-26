@@ -50,7 +50,9 @@ async function inspect() {
   const pid = sh(`pidof ${APP}`).split(' ')[0];
   const socket = await until(() => sh('cat /proc/net/unix').split('\n').map((l) => l.split('@')[1]).find((n) => n && n.trim() === 'webview_devtools_remote_' + pid), 20000);
   adb('forward', 'tcp:19222', 'localabstract:' + socket.trim());
-  const page = (await (await fetch('http://127.0.0.1:19222/json')).json()).find((p) => p.type === 'page');
+  // It is listed as soon as it has begun to load.
+  const page = await until(async () => (await (await fetch('http://127.0.0.1:19222/json')).json()).find((p) => p.type === 'page' && /localhost|127\.0\.0\.1/.test(p.url)), 60000);
+  if (!page) throw new Error('the app shows no page: ' + (await (await fetch('http://127.0.0.1:19222/json')).text()).slice(0, 400));
   const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map();
   let id = 0;
   await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
@@ -77,8 +79,11 @@ async function inspect() {
   for (const f of ['Rustflix Films/Blue Hour (2021).mp4', 'Rustflix Films/Hard Case (2024).mkv', 'Rustflix Shows/Night Train S01E01.mp4', 'Rustflix Shows/Night Train S01E02.mp4']) {
     sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Movies/${encodeURI(f)}"`);
   }
-  adb('logcat', '-c');
+  try { adb('logcat', '-c'); } catch (e) { /* old phones refuse now and then */ }
   adb('forward', 'tcp:18080', 'tcp:8080');
+
+  // Notes of the system would lie over the app: "... isn't responding", because this phone is so slow, and how to leave full screen.
+  sh('settings put global hide_error_dialogs 1'); sh('settings put secure immersive_mode_confirmations confirmed');
 
   const began = Date.now();
   sh(`am start -n ${APP}/.MainActivity`);
@@ -87,7 +92,7 @@ async function inspect() {
   check('the server on the phone answers', !!first, `${((Date.now() - began) / 1000).toFixed(1)} s after the tap`);
   if (!first) throw new Error('no server');
   check('it knows that it runs on a phone', first.machine === 'phone' && first.on_this_pc && first.ffmpeg === 'ready', [first.machine, first.ffmpeg]);
-  check('it has an address for other devices', /^http:\/\/10\.0\.2\.\d+:8080$/.test(first.lan_url || ''), first.lan_url);
+  check('it has an address for other devices', /^http:\/\/(10|192\.168)\.[\d.]+:8080$/.test(first.lan_url || ''), first.lan_url);
 
   const page = await inspect();
   const title = await until(() => page.run('var h = document.querySelector("h1"); return h && h.innerText'), 20000);
@@ -144,15 +149,18 @@ async function inspect() {
   check('https works', web.status === 200 || !/certificate|connect|sending request|dns/i.test(JSON.stringify(web.body)), JSON.stringify(web.body).slice(0, 160));
 
   // ---- playing inside the app ----
+  // The browser part of an old virtual phone knows no H.264 at all, which no real phone lacks.
+  const knows = await page.run(`return document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"')`);
+  const film = knows ? check : (name, ok, more) => console.log('skipped ' + name + '  no H.264 here ' + JSON.stringify(more));
   await go(`/watch/${source}/${blue.id}`, 'document.querySelector(".start")'); shot('title');
   await page.run('document.querySelector(".start").click(); return 1;');
   const time = await until(() => page.run('var v = document.querySelector("video"); return v && !v.paused && v.currentTime > 1.5 ? v.currentTime : 0'), 30000);
-  check('the app plays a video', !!time, await page.run('var v = document.querySelector("video"), m = document.querySelector(".stage-msg"); return [v && v.currentTime, v && v.videoWidth, v && v.error && v.error.message, m && m.innerText]'));
+  film('the app plays a video', !!time, await page.run('var v = document.querySelector("video"), m = document.querySelector(".stage-msg"); return [v && v.currentTime, v && v.videoWidth, v && v.error && v.error.message, m && m.innerText]'));
   shot('playing');
   await go(`/watch/${source}/${hard.id}`, 'document.querySelector(".start")');
   await page.run('document.querySelector(".start").click(); return 1;');
   const converted = await until(() => page.run('var v = document.querySelector("video"); return v && !v.paused && v.currentTime > 1.5 ? v.currentTime : 0'), 60000);
-  check('the app plays a converted video', !!converted, await page.run('var v = document.querySelector("video"), m = document.querySelector(".stage-msg"), t = document.getElementById("toast"); return [v && v.currentTime, v && v.videoWidth, m && m.innerText, t && t.innerText]'));
+  film('the app plays a converted video', !!converted, await page.run('var v = document.querySelector("video"), m = document.querySelector(".stage-msg"), t = document.getElementById("toast"); return [v && v.currentTime, v && v.videoWidth, m && m.innerText, t && t.innerText]'));
   shot('converted');
   await page.run('var v = document.querySelector("video"); (v.requestFullscreen || v.webkitRequestFullscreen).call(v); return 1;');
   await sleep(4000); shot('full-screen');
@@ -166,7 +174,7 @@ async function inspect() {
   check('the server goes on behind other apps', (await api('GET', '/sources')).status === 200);
   check('the video of the app itself pauses', await page.run('return document.querySelector("video").paused').catch(() => true));
   const note = sh('dumpsys notification --noredact');
-  check('a notification shows the address', /10\.0\.2\.\d+:8080/.test(note.slice(note.indexOf(APP))), (note.match(/Other screens open[^\n)]*/) || [])[0]);
+  check('a notification shows the address', note.slice(note.indexOf(APP)).includes(first.lan_url.replace('http://', '')), (note.match(/Other screens open[^\n)]*/) || [])[0]);
   sh('cmd statusbar expand-notifications'); await sleep(2000); shot('notification'); sh('cmd statusbar collapse');
   sh(`am start -n ${APP}/.MainActivity`); await sleep(2000);
   check('coming back shows the same page', /watch/.test(await page.run('return location.pathname')));

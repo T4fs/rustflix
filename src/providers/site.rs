@@ -5,6 +5,7 @@ use super::{
     ResolvedStream, Season, Shelf, StreamKind, SubtitleTrack,
     blueprint::{Blueprint, CatalogTemplate, Resolver, fill},
     documents::{DocKind, Document, selector, sveltekit_url},
+    facts::{self, Facts},
     kind_from_url,
     rules::{Node, Rule, regex, squeeze},
 };
@@ -172,6 +173,13 @@ pub fn audio_kind(label: &str) -> Option<AudioKind> {
     }
 }
 
+/// Both kinds a label such as "SUB 12 DUB 8" names.
+fn audio_kinds(label: &str) -> Vec<AudioKind> {
+    let lower = label.to_lowercase();
+    let has = |word: &str| lower.split(|c: char| !c.is_alphabetic()).any(|w| w == word || w == format!("{word}bed"));
+    [("dub", AudioKind::Dub), ("sub", AudioKind::Sub)].into_iter().filter(|(w, _)| has(w)).map(|(_, a)| a).collect()
+}
+
 pub fn quality_label(s: &str) -> Option<String> {
     regex(r"(?i)\b(2160|1440|1080|720|540|480|360)p?\b")?.captures(s).map(|c| format!("{}p", &c[1]))
 }
@@ -252,6 +260,7 @@ impl Extract<'_> {
             rating: Self::read(&e.rating, node).map(|r| r.chars().take(8).collect()),
             synopsis: Self::read(&e.card_synopsis, node),
             genres: Self::all(&e.card_genres, node),
+            facts: Facts { audio: Self::read(&e.badge, node).map(|b| audio_kinds(&b)).unwrap_or_default(), ..Facts::default() },
             ..Card::default()
         })
     }
@@ -386,14 +395,19 @@ impl Extract<'_> {
             Document::Html(_) => self.page_cards(doc, None).into_iter().filter(|c| c.id != id).take(12).collect(),
             Document::Json(_) => Vec::new(),
         };
+        let (mut facts, year) = facts::read(doc);
+        let count = seasons.iter().filter(|s| s.number > 0).map(|s| s.episodes.len() as u32).sum::<u32>();
+        // What can be watched beats what is announced.
+        facts.episodes = Some(count).filter(|n| *n > 0).or(facts.episodes);
         MediaDetails {
             card: Card {
                 id: id.to_string(),
                 title,
                 poster: self.image(poster),
                 backdrop: self.image(Self::read(&e.backdrop, root)),
-                year: Self::read(&e.detail_year, root).and_then(|y| parse_year(&y)),
+                year: Self::read(&e.detail_year, root).and_then(|y| parse_year(&y)).or(year),
                 media_type,
+                facts,
                 rating: Self::read(&e.detail_rating, root).map(|r| r.chars().take(8).collect()),
                 synopsis: synopsis.map(|s| squeeze(&s)),
                 genres: dedup(Self::all(&e.genres, root), 8),
@@ -792,6 +806,10 @@ impl MediaProvider for SiteProvider {
         });
         streams.truncate(24);
         Ok(streams)
+    }
+
+    fn needs_browser(&self) -> bool {
+        self.bp.detail_kind() == DocKind::Rendered
     }
 
     fn media_types(&self) -> Vec<MediaType> {

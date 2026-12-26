@@ -8,7 +8,10 @@ use crate::{
         self, Browse, CatalogPage, Card, Episode, HomeFeed, MediaDetails, MediaType, Shelf, Source, provider,
         seasons::{SeasonEntry, series_name},
     },
+    profiles::Viewer,
     state::App,
+    suggest::{Suggestions, suggest, votes},
+    titles::Origin,
 };
 use axum::{
     Json,
@@ -43,9 +46,7 @@ where
     if let Some(hit) = app.cache.get(&key, FRESH) {
         return Ok(hit);
     }
-    let value = tokio::time::timeout(SOURCE_TIMEOUT, load)
-        .await
-        .map_err(|_| AppError::Upstream("The site took too long to answer".into()))??;
+    let value = in_time(load).await?;
     app.cache.put(key, &value);
     Ok(value)
 }
@@ -64,13 +65,12 @@ async fn load_feed(app: App, source: Source) -> Result<HomeFeed> {
         return Err(AppError::Busy("Already loading".into()));
     }
     let result = async {
-        let load = async { provider(&app, &source.id)?.home().await };
-        let mut feed = tokio::time::timeout(SOURCE_TIMEOUT, load)
-            .await
-            .map_err(|_| AppError::Upstream("The site took too long to answer".into()))??;
+        let mut feed = in_time(async { provider(&app, &source.id)?.home().await }).await?;
         for c in feed.shelves.iter_mut().flat_map(|s| s.items.iter_mut()) {
             providers::present(&app, &source.id, &source.name, c);
         }
+        let shown: Vec<Card> = feed.shelves.iter().flat_map(|s| s.items.iter().cloned()).collect();
+        app.db.note_titles(&shown, Origin::Elsewhere)?;
         app.cache.put(key.clone(), &feed);
         Ok(feed)
     }
@@ -84,6 +84,7 @@ pub struct Home {
     /// No connection and no folder yet: show the welcome card.
     empty: bool,
     continue_watching: Vec<Progress>,
+    suggestions: Suggestions,
     hero: Vec<Card>,
     shelves: Vec<Shelf>,
     /// Sources still loading; the page asks again shortly.
@@ -169,8 +170,8 @@ fn next_episode(d: &MediaDetails, id: &str) -> Option<NextEpisode> {
 /// Looks up what comes after finished episodes where nobody has noted it: those finished with an older version, and
 /// series that had no further episode then. Each title is asked for once in a while, and a slow site does not hold up
 /// the page.
-async fn look_ahead(app: &App) {
-    let unknown = app.db.next_unknown(40).unwrap_or_default().into_iter().filter(|p| {
+async fn look_ahead(app: &App, profile: i64) {
+    let unknown = app.db.next_unknown(profile, 40).unwrap_or_default().into_iter().filter(|p| {
         let key = format!("next:{}:{}", p.source_id, p.item_id);
         let waits = app.cache.get::<bool>(&key, STALE).is_some();
         if !waits {
@@ -194,9 +195,27 @@ async fn look_ahead(app: &App) {
     let _ = tokio::time::timeout(Duration::from_secs(2), join_all(work)).await;
 }
 
-pub async fn home(State(app): State<App>) -> Result<Json<Home>> {
+/// "Suggested for you" and "Because you watched", computed anew when something else was watched or some time has passed.
+fn suggestions(app: &App, profile: i64) -> Result<Suggestions> {
+    let history = app.db.history(profile)?;
+    let listed: Vec<_> = app.db.my_list(profile)?.into_iter().map(|e| (e.source_id, e.item_id, e.title)).collect();
+    let last = history.first().map_or(0, |p| p.updated_at / 600);
+    let key = format!("suggest:{profile}:{}:{last}:{}", history.len(), listed.len());
+    if let Some(s) = app.cache.get(&key, FRESH) {
+        return Ok(s);
+    }
+    let ids: Vec<String> = providers::sources(app)?.into_iter().map(|s| s.id).collect();
+    let now = crate::db::now();
+    let s = suggest(&app.db.known_titles(&ids)?, &votes(&history, &listed, now), now, 20);
+    app.cache.forget(&format!("suggest:{profile}:"));
+    app.cache.put(key, &s);
+    Ok(s)
+}
+
+pub async fn home(State(app): State<App>, Viewer(profile): Viewer) -> Result<Json<Home>> {
+    app.touch();
     let sources = providers::sources(&app)?;
-    look_ahead(&app).await;
+    look_ahead(&app, profile).await;
     let (mut feeds, mut pending, mut errors) = (Vec::new(), Vec::new(), Vec::new());
     let mut waiting = Vec::new();
     for s in &sources {
@@ -222,7 +241,11 @@ pub async fn home(State(app): State<App>) -> Result<Json<Home>> {
     let order = |id: &str| sources.iter().position(|s| s.id == id);
     feeds.sort_by_key(|(s, _)| order(&s.id));
     let (hero, shelves) = compose(feeds);
-    Ok(Json(Home { empty: sources.is_empty(), continue_watching: app.db.continue_watching(20)?, hero, shelves, pending, errors }))
+    let suggestions = {
+        let app = app.clone();
+        tokio::task::spawn_blocking(move || suggestions(&app, profile)).await.map_err(|e| AppError::Internal(e.to_string()))??
+    };
+    Ok(Json(Home { empty: sources.is_empty(), continue_watching: app.db.continue_watching(profile, 20)?, suggestions, hero, shelves, pending, errors }))
 }
 
 #[derive(Deserialize)]
@@ -267,10 +290,11 @@ fn merge(results: Vec<(Source, Result<CatalogPage>)>, page: u32, sort: Option<&s
     Ok(Listing { page: out, errors })
 }
 
-fn present_page(app: &App, s: &Source, mut p: CatalogPage) -> CatalogPage {
+fn present_page(app: &App, s: &Source, mut p: CatalogPage, origin: Origin) -> CatalogPage {
     for c in &mut p.items {
         providers::present(app, &s.id, &s.name, c);
     }
+    let _ = app.db.note_titles(&p.items, origin);
     p
 }
 
@@ -278,7 +302,39 @@ fn chosen(app: &App, source: &str) -> Result<Vec<Source>> {
     if source.is_empty() { providers::sources(app) } else { Ok(vec![find_source(app, source)?]) }
 }
 
+async fn in_time<T>(load: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(SOURCE_TIMEOUT, load).await.map_err(|_| AppError::Upstream("The site took too long to answer".into()))?
+}
+
+// The three `fetch_...` always ask the source. What is read ahead must not push the pages people look at out of the cache.
+
+/// One list of one source, as the page of a kind shows it.
+pub async fn fetch_catalog(app: &App, source: &str, browse: &Browse) -> Result<CatalogPage> {
+    let s = find_source(app, source)?;
+    // A list narrowed to one genre or sorted in another way does not tell what stands where.
+    let whole = browse.genre.is_none() && browse.sort.is_none();
+    let origin = if whole { Origin::List((browse.page as usize - 1) * 100) } else { Origin::Elsewhere };
+    in_time(async { Ok(present_page(app, &s, provider(app, &s.id)?.browse(browse).await?, origin)) }).await
+}
+
+pub async fn fetch_search(app: &App, source: &str, text: &str, page: u32) -> Result<CatalogPage> {
+    let s = find_source(app, source)?;
+    in_time(async { Ok(present_page(app, &s, provider(app, &s.id)?.search(text, page).await?, Origin::Elsewhere)) }).await
+}
+
+pub async fn fetch_details(app: &App, s: &Source, item: &str) -> Result<MediaDetails> {
+    let load = async {
+        let mut d = provider(app, &s.id)?.details(item).await?;
+        providers::present_details(app, &s.id, &s.name, &mut d);
+        app.db.note_titles(std::slice::from_ref(&d.card), Origin::OwnPage)?;
+        app.db.note_titles(&d.related, Origin::Elsewhere)?;
+        Ok(d)
+    };
+    in_time(load).await
+}
+
 pub async fn catalog(State(app): State<App>, Query(q): Query<CatalogQuery>) -> Result<Json<Listing>> {
+    app.touch();
     let page = q.page.unwrap_or(1).clamp(1, 1000);
     let mut sources = chosen(&app, &q.source)?;
     if q.source.is_empty() {
@@ -293,9 +349,8 @@ pub async fn catalog(State(app): State<App>, Query(q): Query<CatalogQuery>) -> R
     let work = sources.into_iter().map(|s| {
         let (app, browse) = (&app, &browse);
         async move {
-            let key = format!("{}:catalog:{:?}", s.id, browse);
-            let load = async { Ok(present_page(app, &s, provider(app, &s.id)?.browse(browse).await?)) };
-            let result = cached(app, key, load).await;
+            let key = format!("{}:catalog:{browse:?}", s.id);
+            let result = cached(app, key, fetch_catalog(app, &s.id, browse)).await;
             (s, result)
         }
     });
@@ -321,7 +376,7 @@ pub async fn search(State(app): State<App>, Query(q): Query<SearchQuery>) -> Res
         let (app, text) = (&app, &text);
         async move {
             let key = format!("{}:search:{page}:{}", s.id, text.to_lowercase());
-            let load = async { Ok(present_page(app, &s, provider(app, &s.id)?.search(text, page).await?)) };
+            let load = fetch_search(app, &s.id, text, page);
             let result = cached(app, key, load).await;
             (s, result)
         }
@@ -346,12 +401,7 @@ pub struct TitlePage {
 }
 
 async fn load_details(app: &App, s: &Source, item: &str) -> Result<MediaDetails> {
-    let load = async {
-        let mut d = provider(app, &s.id)?.details(item).await?;
-        providers::present_details(app, &s.id, &s.name, &mut d);
-        Ok(d)
-    };
-    cached(app, format!("{}:details:{item}", s.id), load).await
+    cached(app, format!("{}:details:{item}", s.id), fetch_details(app, s, item)).await
 }
 
 /// Seasons, OVAs and films of the same series that the source lists as separate titles.
@@ -359,18 +409,19 @@ pub async fn seasons(State(app): State<App>, Query(q): Query<ItemQuery>) -> Resu
     let s = find_source(&app, &q.source)?;
     let current = load_details(&app, &s, &q.item).await?.card;
     let name = series_name(&current.title);
-    let load = async { Ok(present_page(&app, &s, provider(&app, &s.id)?.search(&name, 1).await?)) };
+    let load = fetch_search(&app, &s.id, &name, 1);
     // The same key as an ordinary search. A source without a search simply has no selector.
     let found = cached(&app, format!("{}:search:1:{}", s.id, name.to_lowercase()), load).await;
     Ok(Json(providers::seasons::seasons(&current, &found.map(|p| p.items).unwrap_or_default())))
 }
 
-pub async fn details(State(app): State<App>, Query(q): Query<ItemQuery>) -> Result<Json<TitlePage>> {
+pub async fn details(State(app): State<App>, Viewer(profile): Viewer, Query(q): Query<ItemQuery>) -> Result<Json<TitlePage>> {
+    app.touch();
     let s = find_source(&app, &q.source)?;
     let details = load_details(&app, &s, &q.item).await?;
     Ok(Json(TitlePage {
-        in_my_list: app.db.in_my_list(&q.source, &q.item),
-        progress: app.db.item_progress(&q.source, &q.item)?,
+        in_my_list: app.db.in_my_list(profile, &q.source, &q.item),
+        progress: app.db.item_progress(profile, &q.source, &q.item)?,
         details,
     }))
 }
