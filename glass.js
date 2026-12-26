@@ -24,7 +24,7 @@ window.Glass = (function () {
   var PAD = 12, SMALL = 4;
   var calm = matches('(prefers-reduced-motion: reduce)');
   /* Old devices such as the iPad 4 keep a quiet glass that does not follow what scrolls behind it. */
-  var live = matches('(hover: hover)') || 'IntersectionObserver' in window;
+  var live = matches('(hover: hover)');
   var strips = [], nodes = [], parts = [], sky = null, until = 0, epoch = 0, running = false, last = 0, frame = 0, effort = 0, made = 0;
   var pointer = { x: 0, y: 0, now: 0, goal: 0 };
   var lens = { tab: null, show: 0, goal: 0, left: { x: 0, v: 0 }, right: { x: 0, v: 0 }, toRight: true };

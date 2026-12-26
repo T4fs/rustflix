@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rustflix: movie night on every screen you own</title>
-<meta name="description" content="Rustflix turns your PC into a streaming server for your home. The old iPad, the new phone and the TV just open a web page. Free and open source.">
+<meta name="description" content="Rustflix turns your PC or an Android phone into a streaming server for your home. The old iPad, the TV and everything else just open a web page. Free and open source.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#08080a">
@@ -12,12 +12,16 @@
 <link rel="apple-touch-icon" href="media/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Rustflix: movie night on every screen you own">
-<meta property="og:description" content="Your PC streams, every other device just opens a web page. Even the old iPad gets to play.">
+<meta property="og:description" content="Your PC or phone streams, every other device just opens a web page. Even the old iPad gets to play.">
 <meta property="og:url" content="https://t4fs.github.io/rustflix/">
-<meta property="og:image" content="https://t4fs.github.io/rustflix/media/home.jpg">
+<meta property="og:site_name" content="Rustflix">
+<meta property="og:image" content="https://t4fs.github.io/rustflix/media/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The white star of Rustflix in front of ribbed glass, and the words: Movie night on every screen you own">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Raise the number behind page.css, glass.js and page.js whenever they change; browsers keep the old ones for a while. -->
-<link rel="stylesheet" href="page.css?3">
+<link rel="stylesheet" href="page.css?5">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -38,10 +42,11 @@
 
 <main id="main">
   <section class="hero wrap">
-    <p class="fresh"><a href="#update-10"><b>New</b> Firefox and Zen play everything <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
+    <p class="fresh"><a href="#update-19"><b>1.1 beta</b> Profiles, filters and two apps <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
     <h1>Movie night on every screen you own</h1>
-    <p class="lead">Rustflix runs on your PC. The old iPad, the new phone and the TV just open a web page and press play.</p>
-    <div class="btns"><a class="btn main" href="#start">Get Rustflix</a><a class="btn" href="https://github.com/T4fs/rustflix">See the code</a></div>
+    <p class="lead">Rustflix runs on your PC or on a phone. The old iPad, the TV and everything else just open a web page and press play.</p>
+    <div class="btns apps" id="apps"><a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.5H5zM2.5 18.5h19"/></svg>Windows app</a><a class="btn" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.8 18.3h2.4"/></svg>Android app</a></div>
+    <p class="small-print">Free and open source. <a href="#start">How to start</a></p>
   </section>
 
   <section class="show wrap" id="show" aria-label="Pictures of Rustflix">
@@ -55,8 +60,16 @@
         <div class="more"><p>It remembers where you stopped, on every device.</p><p>When an episode ends, the next one starts by itself, with the subtitles you chose.</p><i class="run"><b></b></i></div>
       </div>
       <div class="topic">
+        <h2><button type="button">A profile for everyone</button></h2>
+        <div class="more"><p>Tap your face, and you are on your own page: your list, your progress and your suggestions.</p><p>Everyone in the house gets one.</p><i class="run"><b></b></i></div>
+      </div>
+      <div class="topic">
+        <h2><button type="button">Something for tonight</button></h2>
+        <div class="more"><p>Filter by genre, season, year, language, rating and more, across all your sources at once.</p><p>Or let Rustflix suggest what fits what you usually watch.</p><i class="run"><b></b></i></div>
+      </div>
+      <div class="topic">
         <h2><button type="button">Your sources, your choice</button></h2>
-        <div class="more"><p>Add a folder, a website, a playlist or an add-on. For a website, Rustflix looks at the page and drafts the connection for you.</p><p>Switch each one on or off, test it, share its blueprint.</p><i class="run"><b></b></i></div>
+        <div class="more"><p>Add a folder, a website, a playlist or an add-on. For a website, Rustflix looks at the page and drafts the connection for you.</p><p>What others in your home have connected is one click away.</p><i class="run"><b></b></i></div>
       </div>
       <button type="button" class="pause" id="pause" hidden aria-label="Pause the pictures"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
     </div>
@@ -64,6 +77,8 @@
       <div class="shots" id="shots">
         <img class="on" src="media/home.jpg" srcset="media/home-900.jpg 900w, media/home.jpg 1687w" sizes="(max-width: 860px) 94vw, 62vw" alt="The home page of Rustflix with a featured series, a Continue Watching row and a glass bar at the bottom">
         <img data-src="media/player.jpg" data-srcset="media/player-900.jpg 900w, media/player.jpg 1527w" sizes="(max-width: 860px) 94vw, 62vw" alt="The player of Rustflix with the list of episodes beside it">
+        <img data-src="media/profiles.jpg" data-srcset="media/profiles-900.jpg 900w, media/profiles.jpg 1620w" sizes="(max-width: 860px) 94vw, 62vw" alt="The question Who's watching with four faces to choose from">
+        <img data-src="media/filters.jpg" data-srcset="media/filters-900.jpg 900w, media/filters.jpg 1620w" sizes="(max-width: 860px) 94vw, 62vw" alt="The anime page with a row of filters and the menu for genres open">
         <img data-src="media/connections.jpg" data-srcset="media/connections-900.jpg 900w, media/connections.jpg 1260w" sizes="(max-width: 860px) 94vw, 62vw" alt="The settings of Rustflix with the list of connected sources">
       </div>
     </div>
@@ -84,7 +99,7 @@
     <div class="text">
       <h2>The PC does the hard work</h2>
       <p>An old tablet still has a fine screen. It only stumbles over new video formats.</p>
-      <p>Rustflix sends a video as it is when that works. When it doesn't, your PC converts it while you watch, and you can jump to any point right away.</p>
+      <p>Rustflix sends a video as it is when that works. When it doesn't, your PC or phone converts it while you watch, and you can jump to any point right away.</p>
       <a class="btn" href="https://github.com/T4fs/rustflix#-under-the-hood">Look under the hood</a>
     </div>
   </section>
@@ -114,11 +129,26 @@
     </div>
   </section>
 
+  <section class="pair wrap pocket" id="phone">
+    <div class="text">
+      <h2>No PC? Your phone will do</h2>
+      <p>The Android app carries the whole server. It plays the videos on the phone, connects your sources and serves every screen in the same Wi-Fi, or in its own hotspot.</p>
+      <p>Scan the code with the other device, and it is there.</p>
+      <a class="btn" href="#start">Get the app</a>
+    </div>
+    <div class="picture hand">
+      <i class="grain"></i>
+      <span class="cell left"><img src="media/phone-player.jpg" width="585" height="1266" loading="lazy" alt="A title on the phone: the video on top, episodes below"></span>
+      <span class="cell right"><img src="media/phone-devices.jpg" width="585" height="1266" loading="lazy" alt="The page with the address and the QR code for other devices"></span>
+      <span class="cell front"><img src="media/phone-home.jpg" width="585" height="1266" loading="lazy" alt="The home page of Rustflix on a phone, with covers to swipe through"></span>
+    </div>
+  </section>
+
   <section class="bits wrap" aria-label="More that Rustflix does">
     <ul>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.2 15.2L20.5 20.5"/></svg><h3>One search for everything</h3><p>All your sources answer at once, and you can filter by source.</p></li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/></svg><h3>My List</h3><p>Keep a title for later on one device and find it on all others.</p></li>
-      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13.5h6L10.5 21 19 10.5h-6.5z"/></svg><h3>The best server first</h3><p>If a source offers several, Rustflix tests them and starts with the fastest.</p></li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 13.5h6L10.5 21 19 10.5h-6.5z"/></svg><h3>The best server first</h3><p>If a source offers several, Rustflix tests them and starts with your favourite or the fastest.</p></li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5.5h17v13h-17zM7 11h4M13.5 11H17M7 14.5h7M16.5 14.5h.5"/></svg><h3>Subtitles from anywhere</h3><p>From inside the video, from a file beside it, or from the source.</p></li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-8-.5-13 4-13 11v2M4.5 20L16 8.5M7 16.5h5.5c4.5 0 7.5-5 7.5-12.5"/></svg><h3>Light on old devices</h3><p>Covers are shrunk on the PC, so a tablet with 1 GB of memory keeps up.</p></li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4.2L10 5.5l4 13.5 2.8-6.5H21"/></svg><h3>Answers when something fails</h3><p>A diagnostics page shows what the browser can play and what went wrong.</p></li>
@@ -130,14 +160,30 @@
       <i class="grain"></i>
       <img class="star" src="star.svg" width="132" height="132" alt="">
       <h2>Ready for movie night?</h2>
-      <p>Four steps on a Windows PC. The other devices only need a browser.</p>
-      <ol>
-        <li><b>Install Rust</b><span>From <a href="https://rustup.rs">rustup.rs</a>. If it offers the Visual Studio build tools, say yes.</span></li>
-        <li><b>Install FFmpeg</b><span>It converts the videos. In a terminal:</span><button type="button" class="copy" id="copy" data-text="winget install Gyan.FFmpeg"><code>winget install Gyan.FFmpeg</code><em>Copy</em></button></li>
-        <li><b>Download Rustflix</b><span>Get the <a href="https://github.com/T4fs/rustflix/archive/refs/heads/main.zip">ZIP file</a> and unzip it where you like.</span></li>
-        <li><b>Start it</b><span>Double-click <code>start-rustflix.bat</code>. The first start takes 10 to 15 minutes, later ones seconds. Then it shows the address for your other devices.</span></li>
-      </ol>
-      <div class="btns"><a class="btn main" href="https://github.com/T4fs/rustflix/archive/refs/heads/main.zip">Download Rustflix</a><a class="btn" href="https://github.com/T4fs/rustflix#-quick-start">Full guide, also for Linux</a></div>
+      <p>Choose what Rustflix runs on. Every other device only needs its browser. This is version 1.1 (beta).</p>
+      <div class="gets" id="gets">
+        <div class="get" id="get-windows">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.5H5zM2.5 18.5h19"/></svg>Windows</h3>
+          <p>PC or laptop with Windows 10 or 11</p>
+          <a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe">Download Rustflix.exe</a>
+          <ol>
+            <li>Double-click the file. It opens in a window of its own, and nothing gets installed.</li>
+            <li>The app is new, so Windows may stop it. Then choose <b>More info</b> and <b>Run anyway</b>.</li>
+            <li>Close the window when you like. The star beside the clock keeps it running for the other devices.</li>
+          </ol>
+        </div>
+        <div class="get" id="get-android">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.8 18.3h2.4"/></svg>Android</h3>
+          <p>Phone, tablet or TV with Android 7 or newer</p>
+          <a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk">Download Rustflix.apk</a>
+          <ol>
+            <li>Open the file on the phone and allow the installation from your browser.</li>
+            <li>Choose a folder with videos, or connect a source.</li>
+            <li>The app shows an address and a code. Open it on any other screen in the same Wi-Fi.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="else">Linux, Mac, or building it yourself? <a href="https://github.com/T4fs/rustflix#-quick-start">The guide on GitHub</a> shows how.</p>
     </div>
   </section>
 
@@ -150,7 +196,132 @@
       <!-- A new update: copy the first block, give it the next number (three places) and take "open" from the old one.
            The class is new, better or fixed. page.js does the rest. -->
       <div class="log-list" id="log-list">
-        <details class="up new" name="update" id="update-11" open>
+        <details class="up better" name="update" id="update-20" open>
+          <summary><span class="n">20</span><span class="t"><b>A proper card for the link</b><small>26 Dec 2026 · Better</small></span></summary>
+          <article class="card">
+            <p class="when"><em>Better</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>A proper card for the link</h3>
+            <div class="facts">
+              <div><h4>What is better</h4><ul><li>A picture made for chats, with the star, the name and one sentence</li><li>The same card in every messenger and social network</li></ul></div>
+              <div><h4>What it does</h4><p>If you sent somebody the link to this website, the chat showed a shrunken picture of the home page that nobody could read. Now it says what Rustflix is.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Links to this website in chats and posts</i></dd><dt>Stays the same</dt><dd><i>Rustflix itself</i></dd></dl>
+            <p class="note">Some messengers keep the old picture for a few days.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-19">
+          <summary><span class="n">19</span><span class="t"><b>Filters for everything</b><small>26 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>Filters for everything</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>Filters for genre, season, year, type, status, language, rating, episodes and source</li><li>Several genres at once, and a field for words in the name</li><li>Hide what you have watched or what is already in My List</li><li>Five orders, from best rated to just added</li><li>The number of titles behind each choice</li></ul></div>
+              <div><h4>What it does</h4><p>A finished romance from spring 2020, with a dub? Tap it together, and titles from all your sources appear within seconds. What a source leaves out of its lists, Rustflix looks up on the page of each title while you wait.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Movies, TV Shows and Anime</i><i>Every device</i></dd><dt>Stays the same</dt><dd><i>Search</i><i>The lists of your sources when no filter is set</i></dd></dl>
+            <p class="note">On a phone, each filter opens as a sheet within reach of your thumb.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-18">
+          <summary><span class="n">18</span><span class="t"><b>Suggestions that fit you</b><small>26 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>Suggestions that fit you</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A row called Suggested for you, right below Continue Watching</li><li>How well each title fits, in percent</li><li>A row of titles like the one you watched last</li><li>The next season of a series before everything else</li></ul></div>
+              <div><h4>What it does</h4><p>Rustflix looks at what you usually watch: the genres, the stories, the years, and how much of each title you saw. What you watched lately counts most. Then it picks what fits from all your sources.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Home page</i><i>While you use Rustflix, it reads the pages of a few titles in the background</i></dd><dt>Stays the same</dt><dd><i>Your sources</i><i>Continue Watching</i></dd></dl>
+            <p class="note">All of this happens on your own PC or phone. Nobody else learns what you watch.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-17">
+          <summary><span class="n">17</span><span class="t"><b>A profile for everyone</b><small>26 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>A profile for everyone</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>The question Who’s watching? when Rustflix opens</li><li>Twelve faces to choose from</li><li>Continue Watching, My List and suggestions of your own</li><li>Your face beside the settings, to change profiles at any time</li></ul></div>
+              <div><h4>What it does</h4><p>Until now the whole house shared one list, and one person’s crime series stood between another’s cartoons. Now you tap your face and find your own page. Everything from before belongs to the first profile.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Home page</i><i>My List</i><i>Every device</i></dd><dt>Stays the same</dt><dd><i>Sources and settings, which all profiles share</i></dd></dl>
+            <p class="note">Profiles have no password. Everyone in your home network can open each of them. With a single profile, nothing is asked.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-16">
+          <summary><span class="n">16</span><span class="t"><b>Others’ Connections</b><small>26 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>Others’ Connections</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A page in the settings that shows what every other Rustflix in your home network has connected</li><li>One click to add it to your own</li><li>A switch for each of your connections, which is off until you turn it on</li><li>A code for friends elsewhere that you can send with any messenger</li></ul></div>
+              <div><h4>What it does</h4><p>Somebody at home has set up a source, and you want it too? You see it, tap Add, and it is there. No server and no database stand in between: every connection stays on the device of its owner.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Settings</i></dd><dt>Stays the same</dt><dd><i>Your own connections</i><i>What you watch, which is never shown</i></dd></dl>
+            <p class="note">Cookies and access keys are never passed on. Both devices need version 1.1.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-15">
+          <summary><span class="n">15</span><span class="t"><b>A phone can be the server</b><small>26 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>A phone can be the server</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>An app for phones, tablets and TVs with Android 7 or newer</li><li>The complete server inside it, with the same pages as on a PC</li><li>Conversion with the video chip of the phone</li><li>A notification with the address for the other screens and a Stop button</li></ul></div>
+              <div><h4>What it does</h4><p>No PC at hand? The phone sends its own videos and your sources to every screen in the same Wi-Fi, or in its own hotspot. It goes on while you use other apps or lock the screen.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Android phones, tablets and TVs</i></dd><dt>Stays the same</dt><dd><i>Rustflix on a PC</i><i>All other devices, which still need only a browser</i></dd></dl>
+            <p class="note">Converting takes battery, so plug the phone in for a long evening. Websites that only work in a full browser need Rustflix on a PC.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-14">
+          <summary><span class="n">14</span><span class="t"><b>An app for Windows</b><small>26 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>An app for Windows</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>One file to download, and nothing to install</li><li>A window of its own, without the bars of a browser</li><li>A star beside the clock that keeps Rustflix running for the other screens</li><li>A start together with Windows, if you like</li><li>FFmpeg with one click in the settings</li></ul></div>
+              <div><h4>What it does</h4><p>Until now you had to install Rust first, and the first start took 10 to 15 minutes. Now a double click is enough.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Windows 10 and 11</i><i>Starting Rustflix</i></dd><dt>Stays the same</dt><dd><i>Your sources, list and progress</i><i>The start with start-rustflix.bat</i></dd></dl>
+            <p class="note">Windows may stop the app at first, because it is new and carries no paid certificate. Choose More info, then Run anyway.</p>
+          </article>
+        </details>
+        <details class="up better" name="update" id="update-13">
+          <summary><span class="n">13</span><span class="t"><b>Made for phones</b><small>26 Dec 2026 · Better</small></span></summary>
+          <article class="card">
+            <p class="when"><em>Better</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>Made for phones</h3>
+            <div class="facts">
+              <div><h4>What is better</h4><ul><li>Covers on the home page that you swipe through</li><li>A bar with names for Home, Movies, TV Shows, Anime and My List</li><li>A video that stays in view while you scroll through the episodes</li><li>Servers, sound and subtitles in rows that move sideways</li><li>A Back button on the page of a title</li><li>A page with the address and a QR code for other screens</li><li>Folders that you tap your way to instead of typing a path</li></ul></div>
+              <div><h4>What it does</h4><p>On a phone, titles used to lie on top of covers, texts were cut off and buttons wrapped into a heap. Now everything has the size of a thumb and its own place, from the iPhone 5 to the largest phones, upright and on the side.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Phones</i><i>Settings</i><i>This website</i></dd><dt>Stays the same</dt><dd><i>The look on PC and iPad</i><i>Your connections</i></dd></dl>
+          </article>
+        </details>
+        <details class="up fixed" name="update" id="update-12">
+          <summary><span class="n">12</span><span class="t"><b>The next episode opens, and your server stays</b><small>26 Dec 2026 · Fixed</small></span></summary>
+          <article class="card">
+            <p class="when"><em>Fixed</em><time datetime="2026-12-26">26 December 2026</time></p>
+            <h3>The next episode opens, and your server stays</h3>
+            <div class="facts">
+              <div><h4>What was fixed</h4><ul><li>A server that does not play or falls silent is passed over for the next one</li><li>Error pages and unreadable video no longer count as a working server</li><li>The next episode is looked up while the current one still plays</li><li>The server you pick becomes the default for its source and gets a star</li><li>Continue Watching goes on with the next episode once you have finished one</li></ul></div>
+              <div><h4>What it does</h4><p>An episode could stay black although a good server was in the list, and after its last minutes a series disappeared from Continue Watching. Now a click opens the next episode within seconds, and from the home page it takes one click as well.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Watch page</i><i>Continue Watching</i><i>Every device</i></dd><dt>Stays the same</dt><dd><i>What you have watched</i><i>Dub before sub</i></dd></dl>
+            <p class="note">Pick your server once. The choice counts for every device.</p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-11">
           <summary><span class="n">11</span><span class="t"><b>This website, with this log</b><small>25 Dec 2026 · New</small></span></summary>
           <article class="card">
             <p class="when"><em>New</em><time datetime="2026-12-25">25 December 2026</time></p>
@@ -306,8 +477,11 @@
     <details><summary>Does Rustflix come with films?</summary><p>No. It plays your own files and the sources you connect. You are responsible for those, so only connect what you are allowed to watch.</p></details>
     <details><summary>Does it cost anything?</summary><p>No. Rustflix is free and open source, under the MIT License.</p></details>
     <details><summary>Do I need an account, or an app on each device?</summary><p>Neither. The other devices open a web page. On an iPad or iPhone you can add it to the Home Screen, and it looks like an app.</p></details>
-    <details><summary>Who can see what I watch?</summary><p>Your list and your progress stay on your PC. Rustflix has no password: it answers only devices in your home network, and everyone there can use it.</p></details>
-    <details><summary>Does it work without the Internet?</summary><p>For the videos on your PC, yes. The devices only need to be in the same network. Sources on the web need the Internet, of course.</p></details>
+    <details><summary>Who can see what I watch?</summary><p>Your list and your progress stay on the PC or phone that runs Rustflix. It has no password: it answers only devices in your home network, and everyone there can use it.</p></details>
+    <details><summary>What does beta mean?</summary><p>Version 1.1 is brand new and has been tested on Windows and on virtual phones, but not on every device yet. If something does not work, <a href="https://github.com/T4fs/rustflix/issues/new">tell me</a>. Your sources, lists and progress are kept with every update.</p></details>
+    <details><summary>Why does Windows warn me about Rustflix.exe?</summary><p>Windows warns about every app that few people have downloaded yet and that carries no paid certificate. Both apps are built by GitHub from the public code, and the release page lists their fingerprints.</p></details>
+    <details><summary>Can a phone really be the server?</summary><p>Yes, that is what the Android app is for. Converting video costs battery, so plug the phone in for a long evening. Websites that only work in a full browser need Rustflix on a PC.</p></details>
+    <details><summary>Does it work without the Internet?</summary><p>For the videos on your PC or phone, yes. The devices only need to be in the same network. Sources on the web need the Internet, of course.</p></details>
     <details><summary>Which browsers play everything?</summary><p>Current versions of Firefox, Zen, Chrome, Edge and Safari. The iPad 4 with iOS 10 plays along too, because it is the device Rustflix was first tuned for.</p></details>
     <details><summary>Does it play protected streams?</summary><p>No. Streams with copy protection (DRM) do not work, and Rustflix does not try to get around it.</p></details>
     <details><summary>My device is not on the list. What now?</summary><p>Try it, and <a href="https://github.com/T4fs/rustflix/issues/new">tell me how it went</a>. More old and new devices are planned.</p></details>
@@ -323,10 +497,10 @@
       <div><b>Built with the help of</b><a href="https://github.com/mensonones/rustyfin">rustyfin</a><a href="https://github.com/iori-rs/shizu">shizu</a><a href="https://github.com/al1h3n/liquid-rust">liquid-rust</a><a href="https://github.com/video-dev/hls.js">hls.js</a></div>
     </div>
     <p class="fine"><img src="star.svg" width="22" height="22" alt=""> made by <a href="https://github.com/T4fs">T4fs</a></p>
-    <p class="fine">Real screenshots. Covers and film stills belong to their owners and are not part of Rustflix.</p>
+    <p class="fine">Real screenshots; some of them show made-up films. Covers and film stills belong to their owners and are not part of Rustflix.</p>
   </div>
 </footer>
-<script src="glass.js?3"></script>
-<script src="page.js?3"></script>
+<script src="glass.js?5"></script>
+<script src="page.js?5"></script>
 </body>
 </html>

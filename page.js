@@ -4,6 +4,9 @@
   'use strict';
 
   var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* On phones and tablets the light moves only while it changes its colour, and the bar does not follow what scrolls
+     behind it. That keeps the scrolling smooth and saves the battery. */
+  var touch = !(window.matchMedia && window.matchMedia('(hover: hover)').matches);
   function id(name) { return document.getElementById(name); }
   function all(query) { return document.querySelectorAll(query); }
   function each(list, fn) { for (var i = 0; i < list.length; i++) { fn(list[i], i); } }
@@ -34,11 +37,13 @@
   var LIGHT = [
     { a: '116, 156, 206', spots: [[0.8, 0.34, 0.5, '78, 142, 168'], [1.04, 0.6, 0.46, '26, 78, 178'], [0.56, 0.66, 0.4, '176, 78, 74'], [0.6, 0.06, 0.4, '112, 92, 158']] },
     { a: '216, 50, 50', spots: [[0.86, 0.3, 0.56, '186, 30, 34'], [0.55, 0.62, 0.42, '196, 142, 62'], [1.02, 0.7, 0.4, '150, 24, 40'], [0.52, 0.04, 0.34, '92, 40, 52']] },
+    { a: '255, 138, 122', spots: [[0.84, 0.32, 0.54, '214, 84, 78'], [0.56, 0.64, 0.42, '61, 107, 240'], [1.04, 0.68, 0.42, '150, 28, 62'], [0.55, 0.05, 0.36, '84, 98, 132']] },
+    { a: '176, 132, 246', spots: [[0.84, 0.32, 0.54, '120, 76, 196'], [0.56, 0.66, 0.42, '182, 88, 58'], [1.04, 0.64, 0.42, '30, 120, 130'], [0.56, 0.05, 0.36, '58, 82, 168']] },
     { a: '92, 138, 255', spots: [[0.84, 0.32, 0.54, '58, 108, 236'], [0.56, 0.64, 0.42, '40, 154, 160'], [1.04, 0.66, 0.42, '40, 60, 190'], [0.56, 0.05, 0.36, '64, 62, 150']] }
   ];
   var ZOOM = 2.3, SCALE = 0.5;
   var glass = id('glass'), canvas = id('light'), SOFT = { willReadFrequently: true }, ctx = canvas.getContext('2d', SOFT), view = document.createElement('canvas'), vx = view.getContext('2d', SOFT);
-  var star = new Image(), lamp = { x: 0, y: 0, r: 0 }, rooms = [], ribs = 14, W = 0, H = 0, edge = 0, is = 0, was = 0, since = -9999, last = 0, spent = 0, drawn = 0, from = 0, tired = 0;
+  var star = new Image(), lamp = { x: 0, y: 0, r: 0 }, rooms = [], ribs = 14, W = 0, H = 0, edge = 0, is = 0, was = 0, since = -9999, last = 0, spent = 0, drawn = 0, from = 0, tired = touch ? 1 : 0;
 
   function sheet(w, h) {
     var c = document.createElement('canvas');
@@ -251,24 +256,17 @@
     id('ready').insertBefore(node, id('ready').firstChild);
   });
 
-  /* ---- copy the command ---- */
+  /* ---- the app for this device comes first ---- */
 
-  id('copy').onclick = function () {
-    var button = this, note = button.querySelector('em'), text = button.getAttribute('data-text');
-    function say(ok) {
-      note.textContent = ok ? 'Copied' : 'Press Ctrl+C to copy';
-      setTimeout(function () { note.textContent = 'Copy'; }, 2400);
-    }
-    function byHand() {
-      var range = document.createRange(), selection = window.getSelection(), ok = false;
-      range.selectNodeContents(button.querySelector('code'));
-      selection.removeAllRanges();
-      selection.addRange(range);
-      try { ok = document.execCommand('copy'); } catch (e) { /* the text is selected at least */ }
-      say(ok);
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(function () { say(true); }, byHand); } else { byHand(); }
-  };
+  if (/Android/.test(navigator.userAgent)) {
+    (function () {
+      var row = id('apps'), links = row.querySelectorAll('a'), gets = id('gets');
+      links[1].className = 'btn main';
+      links[0].className = 'btn';
+      row.insertBefore(links[1], links[0]);
+      gets.insertBefore(id('get-android'), id('get-windows'));
+    }());
+  }
 
   /* ---- update log: the list on one side, the chosen update on the other; on phones it unfolds in the list ---- */
 
@@ -387,6 +385,8 @@
     add('.screen', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0, ['#15151a', '#0c0c10']], []); } });
     add('#shots img', { radius: 16, fades: true });
     add('.mill', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0.6, ['#1b2f86', '#4a68c8', '#86a6ee']], [[1, 0, 0.78, 0.9, '127, 214, 221', 1], [0, 1, 0.8, 0.8, '13, 26, 85', 1]]); } });
+    add('.hand', { radius: 24, paint: function (c, w, h) { wash(c, w, h, [0, ['#0c1f70', '#3a55b4']], [[0.24, 0.08, 0.6, 0.6, '127, 170, 255', 0.7], [0.88, 0.94, 0.5, 0.6, '96, 222, 212', 0.5]]); } });
+    add('.cell', { radius: 30, solid: [0.04, 0.04, 0.06, 1] });
     add('.files li, .out', { solid: [1, 1, 1, 1] });
     add('.pc', { radius: 28, paint: function (c, w, h) { wash(c, w, h, [0, ['#0d2174', '#4f68c0']], []); if (sign.width) { c.drawImage(sign, w * 0.24, h * 0.12, w * 0.52, h * 0.52); } } });
     add('.scene', { radius: 28, paint: function (c, w, h) { wash(c, w, h, [0, ['#0c0c11', '#14141b', '#0e0e13']], []); } });
@@ -396,7 +396,7 @@
     add('#film', { paint: function (c, w, h) { wash(c, w, h, [0, ['#141c52', '#5b3f86', '#d9687a', '#241b46', '#0d0a1f']], [[0.74, 0.32, 0.2, 0.34, '255, 225, 190', 0.8]]); } });
     add('.ready', { radius: 32, paint: function (c, w, h) { wash(c, w, h, [0, ['#0c1f70', '#2a429c', '#5069c4']], [[0.5, 0.17, 0.42, 0.42, '120, 146, 232', 0.8]]); } });
     add('.ready .star', { paint: function (c, w, h) { if (sign.width) { c.drawImage(sign, 0, 0, w, h); } } });
-    add('.ready li', { solid: [0.013, 0.023, 0.086, 0.42] });
+    add('.ready .get', { solid: [0.013, 0.023, 0.086, 0.42] });
     each([['new', '92, 138, 255'], ['better', '64, 190, 176'], ['fixed', '236, 150, 84']], function (kind) {
       add('.' + kind[0] + ' .card', { radius: 26, paint: function (c, w, h) { wash(c, w, h, [0, ['#15151b', '#121217']], [[0.9, 0, 0.7, 0.7, kind[1], 0.4]]); } });
     });
