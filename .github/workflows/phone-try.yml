@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - name: Phone
+        env: { CODEC: 1 }
         run: bash tests/phone.sh ${{ matrix.api }} "${{ matrix.image }}" "${{ matrix.device }}" https://raw.githubusercontent.com/T4fs/rustflix/f0afab00449b8b8878b699a606b0619df0e2332b/apk/test.apk
       - if: always()
         uses: actions/upload-artifact@v4

@@ -35,6 +35,13 @@ fi
 adb shell input keyevent 82
 step test
 case $apk in https:*) curl -sfL -o app.apk "$apk"; apk=app.apk ;; esac
+if [ -n "${CODEC:-}" ]; then
+  adb install -r -g "$apk" > /dev/null
+  ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=1920x1080:r=24:d=40 -f lavfi -i sine=f=440:d=40 -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -c:a libopus -ac 6 "Hard Case (2024).mkv" 2> /dev/null
+  adb shell "mkdir -p '/sdcard/Movies/Rustflix Films'"; adb push "Hard Case (2024).mkv" "/sdcard/Movies/Rustflix Films/" > /dev/null
+  bash tests/codec.sh
+  exit
+fi
 timeout 900 node tests/phone.js "$apk" "$out"
 result=$?
 adb logcat -d -t 3000 > "$out/logcat.txt" 2> /dev/null
