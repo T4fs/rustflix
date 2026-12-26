@@ -125,6 +125,8 @@ impl Resolve for PublicOnlyResolver {
 #[cfg(target_os = "android")]
 fn android_tls() -> Result<rustls::ClientConfig> {
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    // `ring` is marked as outdated for its missing post-quantum methods. The alternative does not build for every phone.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
