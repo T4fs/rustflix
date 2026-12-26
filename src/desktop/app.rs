@@ -319,9 +319,9 @@ fn create_window(place: &std::path::Path) -> windows::core::Result<HWND> {
             None,
         )?;
         // A dark frame in the colour of the page; older versions of Windows ignore the colour.
-        let on: i32 = 1;
+        let (on, dark) = (1_i32, DARK);
         let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const on).cast(), 4);
-        let _ = DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, (&raw const DARK).cast(), 4);
+        let _ = DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, (&raw const dark).cast(), 4);
         if numbers.get(4) == Some(&1) {
             let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
             let _ = GetWindowPlacement(window, &mut p);

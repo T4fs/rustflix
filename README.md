@@ -8,13 +8,13 @@
 
 ### Your own streaming page at home. Even the old tablet gets to play.
 
-_One PC. Every screen in the house._
+_One PC or phone. Every screen in the house._
 
 ![The home page of Rustflix: a featured series, Continue Watching and the floating glass bar](docs/media/home.jpg)
 
-Rustflix runs on your PC. Every other device just opens a web page: nothing to install, no account, and no app store that dropped your model years ago.
+Rustflix runs on your PC or on an Android phone. Every other device just opens a web page: nothing to install, no account, and no app store that dropped your model years ago.
 
-**[Start it now](#-quick-start)** · **[See what it does](#-what-it-does)** · **[Report a problem](https://github.com/T4fs/rustflix/issues)**
+**[Download for Windows](https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe)** · **[Download for Android](https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk)** · **[See what it does](#-what-it-does)** · **[Report a problem](https://github.com/T4fs/rustflix/issues)**
 
 <sub>Real screenshots. Covers and film stills belong to their owners and are not part of Rustflix.</sub>
 
@@ -34,7 +34,7 @@ Rustflix runs on your PC. Every other device just opens a web page: nothing to i
 
 Old tablets rarely die. They get left behind. The screen is still fine, but apps stop installing and modern pages stop loading.
 
-Rustflix takes the hard work off them. Your PC finds, sorts and converts the videos. The device only has to show a light page and play a format it understands. And because it is just a web page, a brand-new phone or laptop gets the same thing.
+Rustflix takes the hard work off them. Your PC or phone finds, sorts and converts the videos. The device only has to show a light page and play a format it understands. And because it is just a web page, a brand-new phone or laptop gets the same thing.
 
 > If it has a browser, it deserves a movie night.
 
@@ -58,14 +58,15 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 <details>
 <summary><b>Everything else it does</b></summary>
 
-- **▶️ Continue Watching:** start on one device and go on with another. Your progress is kept on the PC.
+- **▶️ Continue Watching:** start on one device and go on with another. After an episode it offers the next one.
 - **🔖 My List:** keep titles for later.
 - **🔎 One search for everything:** all your sources answer at once, and you can filter the results by source.
-- **⚡ Best server first:** when a source offers several, Rustflix tries them and starts with the best one, dub before sub.
+- **⚡ Best server first:** when a source offers several, Rustflix tries them and starts with the best one, dub before sub. The one you pick yourself becomes the default, and a server that does not play is passed over.
 - **🎞️ Conversion while you watch:** what a device cannot play is converted with the fastest encoder your PC has.
 - **🌈 A page that glows:** every title lights the page with the colours of its cover.
 - **🪶 Light pages:** covers are shrunk on the PC and pages stay small, so a tablet with 1 GB of memory can keep up.
-- **⌨️ Keys on a PC:** Space, ← →, `N` for the next episode, `/` for search.
+- **📷 One look and you are in:** Settings → Devices shows the address as a QR code for the other screens.
+- **⌨️ Keys on a PC:** Space, ← →, `N` for the next episode, `/` for search, `F11` for the whole screen in the Windows app.
 - **🩺 Diagnostics:** a page that shows what the browser can play and what went wrong.
 
 </details>
@@ -74,28 +75,50 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 
 ## ⚡ Quick Start
 
-### Path 1: Windows, with a double-click
+### 💻 Windows 10 and 11
 
-1. Install [Rust](https://rustup.rs). If it offers to install the Visual Studio build tools, say yes.
-2. Install [FFmpeg](https://ffmpeg.org/download.html), which converts videos: `winget install Gyan.FFmpeg`
-3. [Download Rustflix](https://github.com/T4fs/rustflix/archive/refs/heads/main.zip) and unzip it.
-4. Double-click `start-rustflix.bat`.
+1. Download **[Rustflix.exe](https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe)** and double-click it. That is all: nothing gets installed, and Rustflix opens in a window of its own.
+2. The app is new and carries no paid certificate, so Windows may stop it. Then choose **More info** and **Run anyway**.
+3. If Windows asks whether Rustflix may use your network, allow it. The other devices need that.
 
-### Path 2: Terminal
+Close the window whenever you like: the star beside the clock keeps Rustflix running for the other devices. Right-click it to quit, or to start Rustflix together with Windows. For videos that a device cannot play, **Settings → Playback** installs FFmpeg with one click.
+
+### 📱 Android 7 and later
+
+1. Download **[Rustflix.apk](https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk)** on the phone, open it and allow the installation from your browser.
+2. Choose a folder with videos, or connect a source.
+3. **Settings → Devices** shows the address for the other screens. They have to be in the same Wi-Fi, or in the hotspot of the phone.
+
+The phone does what a PC would do, conversion included: its video chip does the work. A notification shows that Rustflix is running and stops it. Converting takes battery, so plug the phone in for a long evening. Websites that only work in a full browser need Rustflix on a PC.
+
+### 🛠️ From the source, also on Linux and Mac
+
+Install [Rust](https://rustup.rs) and [FFmpeg](https://ffmpeg.org/download.html) (on Windows: `winget install Gyan.FFmpeg`), then:
 
 ```bash
 git clone https://github.com/T4fs/rustflix.git
 cd rustflix
-./start-rustflix.sh        # on Windows: .\start-rustflix.bat
+./start-rustflix.sh        # on Windows: double-click start-rustflix.bat
 ```
 
 The first start builds the program and takes 10 to 15 minutes. Later starts take a few seconds. The window then shows the address for your other devices, for example `http://192.168.1.20:8080`. Always use `http://`, not `https://`.
 
 <details>
+<summary><b>Where do the apps come from, and how do I update them?</b></summary>
+
+[GitHub builds both apps](.github/workflows/apps.yml) from the code you see here. The [release page](https://github.com/T4fs/rustflix/releases/latest) lists the SHA-256 fingerprint of each file, so you can check your download: `Get-FileHash Rustflix.exe`.
+
+To update, download the new file. On Windows it replaces the old one, on Android you install it over the old one. Your sources, lists and progress stay: they are kept in `%LOCALAPPDATA%\Rustflix` on Windows and inside the app on Android. If a `rustflix.env` lies beside `Rustflix.exe`, the data folder named in there is used instead.
+
+</details>
+
+<details>
 <summary><b>A device cannot reach the PC?</b></summary>
 
-Windows Firewall is the usual reason. Set your home Wi-Fi to *Private*, then allow Rustflix there. In PowerShell **as
-administrator** (use the path of your own `rustflix.exe`):
+Both have to be in the same network. Some guest networks and hotel Wi-Fis keep devices apart.
+
+On Windows, the firewall is the usual reason. Set your home Wi-Fi to *Private*, then allow Rustflix there. In PowerShell **as
+administrator** (use the path of your own `Rustflix.exe`):
 
 ```powershell
 Set-NetConnectionProfile -InterfaceAlias 'Wi-Fi' -NetworkCategory Private
@@ -117,9 +140,9 @@ Copy `rustflix.env.example` to `rustflix.env` and change it there. Keep the data
 
 | Minute | Do this | And then |
 |---|---|---|
-| **1** | Open `http://localhost:8080` on the PC | The home page appears, still empty |
-| **2** | **Settings → Local Folders**: add a folder with videos | Your films and series show up |
-| **3** | Open the address from the window on a tablet, phone or laptop | The same page, in the same network |
+| **1** | Start Rustflix | It welcomes you with three ways to go on |
+| **2** | **Add your videos**: tap your way to a folder | Your films and series show up |
+| **3** | **Watch on another screen**: scan the code with a tablet or phone | The same page, in the same network |
 | **4** | On an iPad or iPhone, tap Share, then **Add to Home Screen** | A full-screen icon, like an app |
 | **5** | Start a film on one device, then open Rustflix on another | It goes on where you stopped |
 
@@ -201,12 +224,13 @@ More old and new devices are planned.
 
 ## 📁 Videos From Your PC
 
-**Settings → Local Folders**: enter a folder such as `D:\Videos\Movies`, choose what it contains, and tap *Add folder*.
+**Settings → Local Folders**: tap your way to a folder, choose what it contains, and tap *Add folder*. From another device you can type the path, such as `D:\Videos\Movies`.
 
 - Series are recognised by names such as `Show S01E02.mkv`, `Show/Season 1/02 - Title.mkv` or `[Group] Show - 07.mkv`.
 - `poster.jpg` in a title's folder, or `Film.jpg` next to `Film.mkv`, becomes its artwork.
 - `Film.srt` or `Film.en.srt` next to the video becomes a subtitle track. Text subtitles inside the file work too.
-- With a TMDB key (Settings → Playback & iPad 4), posters and descriptions are looked up.
+- With a TMDB key (Settings → Playback), posters and descriptions are looked up.
+- On a phone with Android 11 or later, apps see videos but not the subtitle files beside them. Subtitles inside a video work.
 
 ---
 
@@ -295,9 +319,9 @@ or `rendered` to read the page after its scripts ran.
 ## 📺 Playback
 
 - **Direct Proxy (Fast)** sends the video as it is. The iPad 4 plays H.264 up to 1080p30 with AAC sound.
-- **iPad 4 Safe Transcode** converts anything else. Rustflix switches to it by itself when direct playback fails.
+- **Safe Transcode** converts anything else. Rustflix switches to it by itself when direct playback fails.
 
-At startup Rustflix measures the encoders of your PC and uses the fastest. Conversion stops 45 seconds after the last
+At startup Rustflix measures the encoders of your PC and uses the fastest. A phone uses its video chip. Conversion stops 45 seconds after the last
 request and its files are deleted.
 
 ---
@@ -308,7 +332,9 @@ request and its files are deleted.
 |---|---|
 | **Server** | One Rust program with Axum. The database (SQLite) is built in |
 | **Video** | FFmpeg, with x264 or the encoder of your NVIDIA, Intel or AMD graphics, whichever is fastest |
-| **Pages** | 125 KB of hand-written ES5. No framework, and everything comes from your own PC |
+| **Pages** | 145 KB of hand-written ES5. No framework, and everything comes from your own PC or phone |
+| **Windows app** | The same server in a window of WebView2, the part of Edge that comes with Windows ([src/desktop](src/desktop)) |
+| **Android app** | The same server as a program inside a small Java app, with FFmpeg under the LGPL ([android](android)) |
 | **Firefox and Zen** | [hls.js](https://github.com/video-dev/hls.js) plays HLS there. Browsers that can do it themselves, like Safari on the iPad, never load it |
 | **Glass** | [06-glass.js](web/src/js/06-glass.js), the optics of [liquid-rust](https://github.com/al1h3n/liquid-rust) translated to WebGL 1 |
 | **Tests** | 111, from single rules up to connecting, browsing, playing and converting |
@@ -320,7 +346,10 @@ request and its files are deleted.
 cargo test                          # unit tests and end-to-end gates (uses FFmpeg and Chrome when installed)
 node web/build.js                   # web/src → web/dist
 cd web && npm install && npm run check   # proves ES5 only, and no CSS that iOS 10 lacks
+cargo build --release --features desktop --bin rustflix-desktop   # the Windows app
 ```
+
+The Android app needs the Android SDK and NDK, on Linux: `android/ffmpeg.sh` and `android/server.sh` build the programs for one kind of phone, `android/build.sh` puts the app together, and `tests/phone.js` tries it on an emulator. [The workflow](.github/workflows/apps.yml) shows all steps.
 
 `web/dist` is part of the project, so building the server needs no Node. The running program reads the interface
 from `web/dist` in the project folder, so after `node web/build.js` a reload of the page is enough. The copy inside
@@ -333,7 +362,7 @@ the program is only used when that folder is missing.
 ## 🔒 Private by Design
 
 Rustflix has no password. It only answers devices in your home network, and everyone there can use it. Program paths and
-access from outside can only be changed on the PC itself, at `http://localhost:8080`. Pages you connect cannot reach devices in your network unless
+access from outside can only be changed on the PC or phone itself. Pages you connect cannot reach devices in your network unless
 you allow it for that connection.
 
 ---
@@ -342,7 +371,7 @@ you allow it for that connection.
 
 Rustflix comes without content. It plays your own files and the sources you connect, and you are responsible for those: only connect what you are allowed to watch. It does not get around copy protection.
 
-[MIT License](LICENSE). Built on ideas and code from [rustyfin](https://github.com/mensonones/rustyfin), [shizu](https://github.com/iori-rs/shizu) and [liquid-rust](https://github.com/al1h3n/liquid-rust), all MIT. It also comes with [hls.js](https://github.com/video-dev/hls.js), under the [Apache License 2.0](web/src/hls.LICENSE.txt).
+[MIT License](LICENSE). Built on ideas and code from [rustyfin](https://github.com/mensonones/rustyfin), [shizu](https://github.com/iori-rs/shizu) and [liquid-rust](https://github.com/al1h3n/liquid-rust), all MIT. It also comes with [hls.js](https://github.com/video-dev/hls.js), under the [Apache License 2.0](web/src/hls.LICENSE.txt). The Android app also contains [FFmpeg](https://ffmpeg.org) (LGPL 2.1 or later) and [dav1d](https://github.com/videolan/dav1d) (BSD 2-Clause), [built from their unmodified source](android/ffmpeg.sh); their licences travel inside the app.
 
 ---
 

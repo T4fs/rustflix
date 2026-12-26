@@ -32,7 +32,7 @@ jobs:
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -40,9 +40,17 @@ jobs:
           key: windows-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
           restore-keys: windows-${{ hashFiles('Cargo.lock') }}-
       - run: cargo build --release --locked --features desktop --bin rustflix-desktop 2>&1 | tee log-windows.txt
-      - run: |
-          mkdir out && cp target/release/rustflix-desktop.exe out/Rustflix.exe && ls -la out
-          rm -rf target/release/rustflix* target/release/deps/rustflix* target/release/deps/librustflix* target/release/incremental
+      - run: mkdir out && cp target/release/rustflix-desktop.exe out/Rustflix.exe && ls -la out
+      # The libraries take most of the time. They are kept, also when this program itself did not compile.
+      - if: always()
+        run: rm -rf target/release/rustflix* target/release/deps/rustflix* target/release/deps/librustflix* target/release/incremental
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with: { name: exe, path: out/Rustflix.exe, retention-days: 7 }
       - if: always()
@@ -78,6 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
+      fail-fast: false
       matrix: { abi: [arm64-v8a, armeabi-v7a, x86_64] }
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +112,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -120,7 +129,15 @@ jobs:
             mkdir -p android/native/$abi && cp -r ffmpeg/ffmpeg-$abi/. android/native/$abi/
             android/server.sh $abi android/native/$abi
           done
-          rm -rf target/*/release/deps/rustflix* target/*/release/deps/librustflix* target/*/release/rustflix*
+      - if: always()
+        run: rm -rf target/*/release/deps/rustflix* target/*/release/deps/librustflix* target/*/release/rustflix*
+      - if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: android-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
       - name: Apps
         run: |
           exec > >(tee -a log-android.txt) 2>&1
