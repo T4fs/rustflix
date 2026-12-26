@@ -129,8 +129,11 @@ mod headless {
 
     /// Strict limit for one page, from navigation to capture.
     const TIMEOUT: Duration = Duration::from_secs(15);
-    /// After the first hit, wait briefly for subtitles and further qualities.
+    /// After the first hit, subtitles and further qualities follow. So wait at least this long, and on a busy PC until the
+    /// page has been quiet for a moment.
     const SETTLE: Duration = Duration::from_millis(1500);
+    const QUIET: Duration = Duration::from_millis(900);
+    const SETTLE_LIMIT: Duration = Duration::from_millis(4500);
 
     struct Hit {
         url: String,
@@ -144,6 +147,8 @@ mod headless {
         media: Vec<Hit>,
         subtitles: Vec<String>,
         first_at: Option<Instant>,
+        /// The last request of any kind.
+        busy_at: Option<Instant>,
         /// Headers per request, for responses recognised by their content type.
         requests: Vec<(String, Vec<(String, String)>)>,
         /// Wire headers (such as `Origin`) emitted by `Network.requestWillBeSentExtraInfo`.
@@ -325,6 +330,7 @@ mod headless {
                     let headers = header_pairs(e.request.headers.inner());
                     let req_id = e.request_id.inner().clone();
                     let mut c = lock(&c);
+                    c.busy_at = Some(Instant::now());
                     if let Some(kind) = media_kind(url) {
                         c.add(url, kind, headers, req_id);
                     } else if is_subtitle(url) {
@@ -372,8 +378,13 @@ mod headless {
             let mut nudged = 0;
             loop {
                 tokio::time::sleep(Duration::from_millis(150)).await;
-                let first = lock(&captured).first_at;
-                if first.is_some_and(|t| t.elapsed() > SETTLE) || start.elapsed() > TIMEOUT {
+                let (first, busy) = {
+                    let c = lock(&captured);
+                    (c.first_at, c.busy_at)
+                };
+                let quiet = busy.is_none_or(|t| t.elapsed() > QUIET);
+                let settled = first.is_some_and(|t| t.elapsed() > SETTLE_LIMIT || (t.elapsed() > SETTLE && quiet));
+                if settled || start.elapsed() > TIMEOUT {
                     break;
                 }
                 if first.is_none() && start.elapsed() > Duration::from_secs(3 + 3 * nudged) {

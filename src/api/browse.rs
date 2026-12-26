@@ -2,10 +2,10 @@
 
 use super::find_source;
 use crate::{
-    db::Progress,
+    db::{NextEpisode, Progress},
     error::{AppError, Result},
     providers::{
-        self, Browse, CatalogPage, Card, HomeFeed, MediaDetails, MediaType, Shelf, Source, provider,
+        self, Browse, CatalogPage, Card, Episode, HomeFeed, MediaDetails, MediaType, Shelf, Source, provider,
         seasons::{SeasonEntry, series_name},
     },
     state::App,
@@ -152,8 +152,51 @@ fn compose(feeds: Vec<(Source, HomeFeed)>) -> (Vec<Card>, Vec<Shelf>) {
     (hero, shelves)
 }
 
+/// The episode after `id`, named as on the title page.
+fn next_episode(d: &MediaDetails, id: &str) -> Option<NextEpisode> {
+    let all: Vec<(i32, &Episode)> = d.seasons.iter().flat_map(|s| s.episodes.iter().map(|e| (s.number, e))).collect();
+    let (season, e) = all.get(all.iter().position(|(_, e)| e.id == id)? + 1)?;
+    let place = match season {
+        0 => "Special ".to_string(),
+        n if d.seasons.len() > 1 => format!("S{n} E"),
+        _ => "Episode ".to_string(),
+    };
+    let title = e.title.as_ref().map_or(String::new(), |t| format!(" · {t}"));
+    let picture = e.thumbnail.as_ref().or(d.card.backdrop.as_ref()).or(d.card.poster.as_ref());
+    Some(NextEpisode { id: e.id.clone(), label: format!("{place}{}{title}", e.number), poster_url: picture.map(|p| p.replace("w=1280", "w=480")) })
+}
+
+/// Looks up what comes after finished episodes where nobody has noted it: those finished with an older version, and
+/// series that had no further episode then. Each title is asked for once in a while, and a slow site does not hold up
+/// the page.
+async fn look_ahead(app: &App) {
+    let unknown = app.db.next_unknown(40).unwrap_or_default().into_iter().filter(|p| {
+        let key = format!("next:{}:{}", p.source_id, p.item_id);
+        let waits = app.cache.get::<bool>(&key, STALE).is_some();
+        if !waits {
+            app.cache.put(key, &true);
+        }
+        !waits
+    });
+    let work: Vec<_> = unknown
+        .take(5)
+        .map(|p| {
+            let app = app.clone();
+            tokio::spawn(async move {
+                let Ok(s) = find_source(&app, &p.source_id) else { return };
+                let Ok(d) = load_details(&app, &s, &p.item_id).await else { return };
+                if let Some(next) = next_episode(&d, &p.episode_id) {
+                    let _ = app.db.set_next(&p, &next);
+                }
+            })
+        })
+        .collect();
+    let _ = tokio::time::timeout(Duration::from_secs(2), join_all(work)).await;
+}
+
 pub async fn home(State(app): State<App>) -> Result<Json<Home>> {
     let sources = providers::sources(&app)?;
+    look_ahead(&app).await;
     let (mut feeds, mut pending, mut errors) = (Vec::new(), Vec::new(), Vec::new());
     let mut waiting = Vec::new();
     for s in &sources {
@@ -376,6 +419,7 @@ pub async fn crossmatch(State(app): State<App>, Query(q): Query<MatchQuery>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::providers::Season;
 
     fn cards(source: &str, n: usize, kind: MediaType) -> Vec<Card> {
         (0..n)
@@ -405,6 +449,20 @@ mod tests {
         ]);
         let titles: Vec<_> = two.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titles, ["Trending & Featured", "Movies", "A • New", "B • New"]);
+    }
+
+    #[test]
+    fn what_comes_after_an_episode() {
+        let ep = |id: &str, number, title: Option<&str>| Episode { id: id.into(), number, title: title.map(Into::into), thumbnail: None };
+        let season = |number, episodes| Season { number, title: format!("Season {number}"), episodes };
+        let card = Card { backdrop: Some("/api/proxy/image?w=1280".into()), ..Card::default() };
+        let mut d = MediaDetails { card, seasons: vec![season(1, vec![ep("a", 1, None), ep("b", 2, Some("Salt"))])], ..MediaDetails::default() };
+        let next = next_episode(&d, "a").unwrap();
+        assert_eq!((next.id.as_str(), next.label.as_str(), next.poster_url.as_deref()), ("b", "Episode 2 · Salt", Some("/api/proxy/image?w=480")));
+        assert_eq!(next_episode(&d, "b"), None);
+        assert_eq!(next_episode(&d, "gone"), None);
+        d.seasons.push(season(2, vec![ep("c", 1, None)]));
+        assert_eq!(next_episode(&d, "b").unwrap().label, "S2 E1");
     }
 
     #[test]

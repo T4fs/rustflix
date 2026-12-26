@@ -3,8 +3,10 @@
 RF.pages.watch = function (root, route) {
   var source = route.parts[1], item = route.parts[2];
   var details = null, order = [], episode = null, streams = [], stream = null;
-  var mode = 'direct', audio = 0, dub = '', subtitle = -1, wantSeek = 0, tried = {};
-  var watched = {}, positions = {}, heart = null, checkTimer = null, video, helper = null, streamRequest = null, matches = [], series = [];
+  var mode = 'direct', audio = 0, dub = '', subtitle = -1, wantSeek = 0;
+  /* Streams that have been tried converted, and those that did not play at all. */
+  var tried = {}, broken = {}, again = false, ahead = {};
+  var watched = {}, positions = {}, heart = null, checkTimer = null, lateTimer = null, video, helper = null, streamRequest = null, matches = [], series = [];
   var stage = RF.el('div.stage-in'), now = RF.el('div.now'), seasonBox = RF.el('section.seasons'), strip = RF.el('div.strip'), about = RF.el('div.about');
   /* On wide screens the episodes stand beside the player, otherwise below. */
   var drawer = RF.el('section.drawer'), layout = RF.el('div.watch', null, [
@@ -40,6 +42,7 @@ RF.pages.watch = function (root, route) {
 
   function unload() {
     clearTimeout(checkTimer);
+    clearTimeout(lateTimer);
     if (helper) { helper.stop(); helper = null; }
     video.pause();
     while (video.firstChild) { video.removeChild(video.firstChild); }
@@ -63,6 +66,16 @@ RF.pages.watch = function (root, route) {
     promise = video.play();
     /* Without a fresh tap iOS refuses to start; its own play button is visible then. */
     if (promise && promise['catch']) { promise['catch'](function () {}); }
+    hurry();
+  }
+
+  /* No picture for this long means the server does not answer. A video that waits for a tap is not late, and
+     converting takes longer. */
+  function hurry() {
+    clearTimeout(lateTimer);
+    lateTimer = setTimeout(function () {
+      if (stream && !video.paused && !video.ended && video.readyState < 3) { recover(stream.label + ' does not answer.', true); }
+    }, mode === 'safe' ? 60000 : stream.works ? 15000 : 20000);
   }
 
   function play(next, nextMode, at) {
@@ -86,7 +99,7 @@ RF.pages.watch = function (root, route) {
       video.appendChild(RF.el('track', { kind: 'subtitles', src: t.url, label: t.label, srclang: t.language || 'en' }));
     }
     if (hls) {
-      helper = RF.hls.play(video, url, wantSeek, begin, function () { recover('This stream does not play directly.'); });
+      helper = RF.hls.play(video, url, wantSeek, begin, function (silent) { recover(silent ? stream.label + ' does not answer.' : 'This stream does not play directly.', silent); });
     } else {
       video.src = url;
       video.load();
@@ -97,11 +110,27 @@ RF.pages.watch = function (root, route) {
 
   function position() { return wantSeek || video.currentTime || 0; }
 
-  /* Direct playback failed: go to the safe mode by itself, once per stream. */
-  function recover(why) {
-    var failed = stream, usedMode = mode;
+  /* The next server that may still play this, in the language chosen by hand if there was a choice. */
+  function another() {
+    return streams.filter(function (s) { return !broken[s.id] && s.works !== false && (!dub || !s.audio || s.audio === dub); })[0];
+  }
+
+  /* Playback failed. The PC can convert a stream that arrives but does not play here, once per stream. When that does not
+     help, or nothing arrives at all (`silent`), the next server gets its turn. */
+  function recover(why, silent) {
+    var failed = stream, usedMode = mode, next, convert;
     if (!failed) { return; }
-    if (usedMode === 'direct' && failed.safe_url && !tried[failed.id]) {
+    convert = usedMode === 'direct' && failed.safe_url && !tried[failed.id];
+    if (!convert || silent) {
+      broken[failed.id] = true;
+      next = another();
+      if (next) {
+        RF.toast((silent ? why : failed.label + ' does not play.') + ' Trying ' + next.label + '.');
+        start(next, position());
+        return;
+      }
+    }
+    if (convert) {
       tried[failed.id] = true;
       RF.toast(why + ' Switching to iPad 4 Safe mode.');
       play(failed, 'safe', position());
@@ -113,8 +142,8 @@ RF.pages.watch = function (root, route) {
       if (stream !== failed) { return; }
       var text = error ? error.message : (data && data.problem) || 'The video stopped with an error.';
       message([
-        RF.el('p', null, text + (streams.length > 1 ? ' Try another server below.' : '')),
-        RF.el('button.btn', { type: 'button', onclick: function () { tried = {}; loadStreams(position()); } }, 'Try again')
+        RF.el('p', null, streams.length > 1 ? 'None of the servers plays this right now. ' + text : text),
+        RF.el('button.btn', { type: 'button', onclick: function () { loadStreams(position()); } }, 'Try again')
       ]);
     }));
   }
@@ -130,8 +159,10 @@ RF.pages.watch = function (root, route) {
 
   video.onloadedmetadata = seek;
   video.oncanplay = seek;
+  video.onwaiting = hurry;
   video.onplaying = function () {
     seek();
+    clearTimeout(lateTimer);
     clearTimeout(checkTimer);
     /* Sound without a picture means the video codec is not supported. */
     checkTimer = setTimeout(function () {
@@ -146,20 +177,41 @@ RF.pages.watch = function (root, route) {
 
   /* ---- progress ---- */
 
-  function label() {
-    if (!episode) { return null; }
+  function label(e) {
+    if (!e) { return null; }
     /* Where every season is a title of its own, "S1" would contradict "Season 2" in the name. */
-    var place = episode.season === 0 ? 'Special ' : details.seasons.length > 1 ? 'S' + episode.season + ' E' : 'Episode ';
-    return place + episode.number + (episode.title ? ' · ' + episode.title : '');
+    var place = e.season === 0 ? 'Special ' : details.seasons.length > 1 ? 'S' + e.season + ' E' : 'Episode ';
+    return place + e.number + (e.title ? ' · ' + e.title : '');
   }
 
   function progressBody(at, length, completed) {
-    var c = details, picture = (episode && episode.thumbnail) || c.backdrop || c.poster;
+    var c = details, picture = (episode && episode.thumbnail) || c.backdrop || c.poster, next = neighbour(1);
     return {
-      source_id: source, item_id: item, episode_id: episode ? episode.id : '', episode_label: label(), title: c.title,
-      poster_url: picture ? picture.replace('w=1280', 'w=480') : null, media_type: c.media_type,
-      position_secs: at, duration_secs: length, completed: completed
+      source_id: source, item_id: item, episode_id: episode ? episode.id : '', episode_label: label(episode), title: c.title,
+      poster_url: small(picture), media_type: c.media_type,
+      position_secs: at, duration_secs: length, completed: completed,
+      /* Continue Watching goes on with it as soon as this one is finished. */
+      next: next ? { id: next.id, label: label(next), poster_url: small(next.thumbnail) } : null
     };
+  }
+
+  function small(picture) { return picture ? picture.replace('w=1280', 'w=480') : null; }
+
+  /* Looks for the servers of the next episode while the end of this one still plays, so that it opens at once. */
+  function prepare() {
+    var next = neighbour(1), left = video.duration - video.currentTime, now = new Date().getTime(), known = next && ahead.id === next.id ? ahead : { tries: 0 };
+    if (!next || !(left < Math.max(150, video.duration * 0.15))) { return; }
+    /* When it did not work, there is still time for two more attempts. */
+    if (known.id && !(known.error && known.tries < 3 && now - known.at > 20000)) { return; }
+    ahead = { id: next.id, tries: known.tries + 1 };
+    ahead.request = RF.get('/api/streams', { source: source, item: item, episode: next.id }, RF.live(function (error, list) {
+      if (ahead.id !== next.id) { return; }
+      ahead.request = null;
+      ahead.error = error;
+      ahead.list = list;
+      ahead.at = new Date().getTime();
+      if (ahead.wanted) { ahead.wanted(); }
+    }));
   }
 
   function save(sync) {
@@ -187,16 +239,12 @@ RF.pages.watch = function (root, route) {
     if (id) { drawEpisodes(); }
   }
 
-  heart = setInterval(function () { if (!video.paused) { save(); } }, 10000);
+  heart = setInterval(function () { if (!video.paused) { save(); prepare(); } }, 10000);
   video.onpause = function () { save(); };
   video.onended = function () {
     var next = neighbour(1);
     save();
-    if (next) {
-      /* Continue Watching then offers the next episode. */
-      choose(next, true);
-      RF.post('/api/progress', progressBody(0, 0, false));
-    }
+    if (next) { choose(next, true); }
   };
 
   function leaving() {
@@ -226,11 +274,22 @@ RF.pages.watch = function (root, route) {
   function drawNow() {
     var next = neighbour(1);
     RF.clear(now);
-    now.appendChild(RF.el('div.now-text', null, [RF.el('h1', null, details.title), RF.facts(details, label())]));
+    now.appendChild(RF.el('div.now-text', null, [RF.el('h1', null, details.title), RF.facts(details, label(episode))]));
     now.appendChild(RF.el('div.btns', null, [
       RF.listButton(details, details.in_my_list),
       next ? RF.el('button.btn', { type: 'button', onclick: function () { choose(next, true); } }, ['Next Episode', RF.icon('right')]) : null
     ]));
+  }
+
+  /* The server chosen by hand is the first choice for this source from now on, on every device. */
+  function prefer(s) {
+    if (s.favourite) { return; }
+    RF.post('/api/streams/server', { source: source, label: s.label }, RF.live(function (error) {
+      if (error) { return; }
+      streams.forEach(function (x) { x.favourite = x.label === s.label; });
+      controls();
+      RF.toast(s.label + ' is now your default server');
+    }));
   }
 
   function controls() {
@@ -239,8 +298,12 @@ RF.pages.watch = function (root, route) {
     if (!details) { return; }
     streams.forEach(function (s) {
       if (both.length && dub && s.audio && s.audio !== dub) { return; }
-      var name = s.label + (s.quality && s.label.indexOf(s.quality) < 0 ? ' ' + s.quality : '');
-      servers.push(pill(name, s === stream, function () { start(s, position()); }));
+      var name = (s.favourite ? '★ ' : '') + s.label + (s.quality && s.label.indexOf(s.quality) < 0 ? ' ' + s.quality : '');
+      servers.push(pill(name, s === stream, function () {
+        prefer(s);
+        broken = {};
+        start(s, position());
+      }));
     });
     for (i = 0; i < matches.length; i++) {
       servers.push(RF.link('a.pill', RF.watchPath(matches[i].source_id, matches[i].item_id), {}, 'On ' + matches[i].source_name));
@@ -269,6 +332,7 @@ RF.pages.watch = function (root, route) {
         return pill(k === 'dub' ? 'Dub' : 'Sub', (dub || (stream && stream.audio)) === k, function () {
           var match = streams.filter(function (s) { return s.audio === k; })[0];
           dub = k;
+          broken = {};
           if (match) { start(match, position()); }
         });
       })));
@@ -309,23 +373,48 @@ RF.pages.watch = function (root, route) {
   }
 
   function loadStreams(at) {
-    if (streamRequest) { streamRequest.abort(); }
+    var ready = episode && ahead.id === episode.id ? ahead : {};
+    if (streamRequest && streamRequest !== ready.request) { streamRequest.abort(); }
+    if (ahead.request && ahead !== ready) { ahead.request.abort(); }
+    streamRequest = ready.request || null;
     if (stream) { unload(); }
     streams = [];
     stream = null;
-    message([RF.el('div.spin'), 'Finding streams. Some sites take up to 20 seconds.']);
+    tried = {};
+    broken = {};
+    message([RF.el('div.spin'), again ? 'The site did not answer. Trying once more.' : 'Finding streams. Some sites take up to 20 seconds.']);
     controls();
-    streamRequest = RF.get('/api/streams', { source: source, item: item, episode: episode ? episode.id : '' }, RF.live(function (error, list) {
-      streamRequest = null;
+    function arrived(error, list) {
+      var first;
       if (error) {
+        /* Often a second attempt is all it takes. */
+        if (!again && /upstream|timeout|http/.test(error.code)) {
+          again = true;
+          loadStreams(at);
+          return;
+        }
+        again = false;
         message([RF.el('p', null, error.message), RF.el('button.btn', { type: 'button', onclick: function () { loadStreams(at); } }, 'Try again')]);
         controls();
         return;
       }
+      again = false;
       streams = list;
-      var first = list.filter(function (s) { return dub && s.audio === dub; })[0] || list[0];
+      first = list.filter(function (s) { return dub && s.audio === dub; })[0] || list[0];
       pickSubtitle(first);
       start(first, at);
+    }
+    if (ready.request) {
+      /* Already on its way. */
+      ready.wanted = function () { streamRequest = null; ahead = {}; arrived(ready.error, ready.list); };
+      return;
+    }
+    ahead = {};
+    /* The addresses of some sites do not last long. */
+    if (ready.list && new Date().getTime() - ready.at < 600000) { arrived(null, ready.list); return; }
+    streamRequest = RF.get('/api/streams', { source: source, item: item, episode: episode ? episode.id : '' }, RF.live(function (error, list) {
+      streamRequest = null;
+      arrived(error, list);
     }));
   }
 
@@ -345,7 +434,7 @@ RF.pages.watch = function (root, route) {
   function idle() {
     var at = resumeAt();
     message(RF.el('button.start', { type: 'button', onclick: function () { loadStreams(resumeAt()); } }, [
-      RF.el('span.disc', null, RF.icon('play')), RF.el('span', null, at > 5 ? 'Resume at ' + RF.time(at) : 'Play' + (episode ? ' ' + label() : ''))
+      RF.el('span.disc', null, RF.icon('play')), RF.el('span', null, at > 5 ? 'Resume at ' + RF.time(at) : 'Play' + (episode ? ' ' + label(episode) : ''))
     ]), details.backdrop || RF.sized(details.poster, 64));
   }
 
@@ -354,7 +443,7 @@ RF.pages.watch = function (root, route) {
     episode = next;
     season = next.season;
     range = Math.floor(inSeason().indexOf(next) / 60);
-    tried = {};
+    again = false;
     history.replaceState(null, '', RF.watchPath(source, item) + RF.query({ ep: next.id }));
     drawNow();
     drawSeasons();
@@ -471,7 +560,9 @@ RF.pages.watch = function (root, route) {
     clearTimeout(checkTimer);
     window.removeEventListener('pagehide', leaving, false);
     document.removeEventListener('keydown', keys, false);
+    clearTimeout(lateTimer);
     if (streamRequest) { streamRequest.abort(); }
+    if (ahead.request) { ahead.request.abort(); }
     if (mode === 'safe' && stream) { stopTranscode(); }
     stream = null;
     video.onerror = null;

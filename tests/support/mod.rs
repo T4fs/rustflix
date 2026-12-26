@@ -310,6 +310,18 @@ async fn mock_site() -> (String, Log) {
         }))
         .route("/{kind}/{slug}", get(detail))
         .route("/embed/{id}", get(embed))
+        // Busy at first, as it happens.
+        .route("/busy/player", get(|State(s): State<Site>| async move {
+            let first = s.log.lock().unwrap().iter().filter(|l| l.contains("/busy/player")).count() == 1;
+            if first { return StatusCode::SERVICE_UNAVAILABLE.into_response(); }
+            Html(r#"<script>play("/speed/fast/index.m3u8")</script>"#).into_response()
+        }))
+        // A page with eight players that take half a second each.
+        .route("/many/players", get(|| async { Html((0..8).map(|i| format!(r#"<iframe src="/player/{i}"></iframe>"#)).collect::<String>()) }))
+        .route("/player/{id}", get(|Path(id): Path<String>| async move {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            Html(format!(r#"<script>play("/speed/fast/index.m3u8?{id}")</script>"#))
+        }))
         .route("/cdn/{name}", get(cdn))
         .route("/img/{name}", get(picture))
         .route("/subs/{name}", get(|| async { b"1\r\n00:00:01,000 --> 00:00:02,000\r\ncaf\xe9\r\n".to_vec() }))
@@ -341,7 +353,11 @@ async fn mock_site() -> (String, Log) {
         // Four servers for one title; the name says how each behaves.
         .route("/servers/manifest.json", get(move || js(json!({"id": "c", "name": "Servers", "types": ["movie"], "resources": ["stream"], "catalogs": []}))))
         .route("/servers/stream/movie/{id}", get(|State(s): State<Site>, Path(id): Path<String>| async move {
-            let names: &[&str] = if id.starts_with("subbed") { &["Sub slow", "Sub fast"] } else { &["Sub fast", "Dub dead", "Dub slow", "Dub fast"] };
+            let names: &[&str] = match id.trim_end_matches(".json") {
+                "subbed" => &["Sub slow", "Sub fast"],
+                "mixed" => &["Dub page", "Dub odd", "Sub fast", "Dub slow"],
+                _ => &["Sub fast", "Dub dead", "Dub slow", "Dub fast"],
+            };
             let url = |n: &str| format!("http://127.0.0.1:{}/speed/{}/index.m3u8", s.port, n.rsplit(' ').next().unwrap());
             axum::Json(json!({"streams": names.iter().map(|n| json!({"name": n, "url": url(n) + "?" + &n[..3]})).collect::<Vec<_>>()}))
         }))
@@ -352,6 +368,9 @@ async fn mock_site() -> (String, Log) {
             match how.as_str() {
                 "dead" => return StatusCode::NOT_FOUND.into_response(),
                 "slow" => tokio::time::sleep(std::time::Duration::from_millis(1500)).await,
+                "page" => return Html("<html><body>Too many visitors</body></html>").into_response(),
+                // Something else in front of the video.
+                "odd" => return [b"\x89PNG\r\n\x1a\n".as_slice(), &[0; 100], &[0x47; 200_000]].concat().into_response(),
                 _ => {}
             }
             vec![0x47_u8; 200_000].into_response()

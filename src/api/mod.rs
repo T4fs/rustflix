@@ -27,6 +27,7 @@ pub fn routes() -> Router<App> {
         .route("/api/seasons", get(browse::seasons))
         .route("/api/crossmatch", get(browse::crossmatch))
         .route("/api/streams", get(play::streams))
+        .route("/api/streams/server", post(play::choose_server))
         .route("/api/streams/{token}/check", get(play::check))
         .route("/api/progress", get(play::item_progress).post(play::save_progress).delete(play::hide_progress))
         .route("/api/mylist", get(play::my_list).post(play::add_to_list).delete(play::remove_from_list))

@@ -59,10 +59,12 @@ fn args<const N: usize>(list: [&str; N]) -> Vec<OsString> {
     list.iter().map(OsString::from).collect()
 }
 
-/// The last few lines FFmpeg printed, for error messages.
+/// The last thing FFmpeg said, for error messages, without the addresses and memory positions it puts in front.
 pub fn tail(stderr: &str) -> String {
-    let lines: Vec<&str> = stderr.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    lines[lines.len().saturating_sub(3)..].join(" | ")
+    let last = stderr.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("no reason given");
+    let last = if last.starts_with('[') { last.split_once("] ").map_or(last, |(_, rest)| rest) } else { last };
+    let words = last.split_whitespace().filter(|w| !w.contains("://") && !w.starts_with("file:"));
+    words.collect::<Vec<_>>().join(" ").chars().take(200).collect()
 }
 
 impl Tools {
@@ -386,6 +388,14 @@ mod tests {
             audio: vec![Track { codec: "aac".into(), channels: 2, default: true, ..Track::default() }],
             ..Probe::default()
         }
+    }
+
+    #[test]
+    fn messages_of_ffmpeg_are_shortened() {
+        let said = "[hls @ 000001dcaafd3700] Error when loading first segment 'http://127.0.0.1:8085/api/x/0.ts'\nhttp://127.0.0.1:8085/api/x/master.m3u8?raw=1: Invalid data found when processing input\n\n";
+        assert_eq!(tail(said), "Invalid data found when processing input");
+        assert_eq!(tail("[h264 @ 0x55d0] no frame!"), "no frame!");
+        assert_eq!(tail(""), "no reason given");
     }
 
     #[test]

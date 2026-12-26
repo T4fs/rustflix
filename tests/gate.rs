@@ -224,6 +224,49 @@ async fn the_fastest_dub_plays_first_and_sub_is_the_fallback() {
     // A dub that does not work must not win over a sub that does.
     assert_eq!(order("dubbed").await, ["Dub fast", "Dub slow", "Sub fast", "Dub dead"]);
     assert_eq!(order("subbed").await, ["Sub fast", "Sub slow"]);
+    // An error page in the place of the video does not count as working, and what needs converting comes last.
+    assert_eq!(order("mixed").await, ["Dub slow", "Dub odd", "Sub fast", "Dub page"]);
+}
+
+#[tokio::test]
+async fn a_server_chosen_by_hand_stays_the_first_choice() {
+    let s = Server::start().await;
+    s.accept_risk().await;
+    let bp = json!({"display_name": "Servers", "base_url": format!("{}/servers/manifest.json", s.site), "allow_private_network": true});
+    let c = s.connect("stremio", &bp).await;
+    let first = async |s: &Server, item: &str| -> (String, bool) {
+        let list = s.json(&format!("/api/streams?source={c}&item=movie%7C{item}")).await;
+        (text(&list, "/0/label").to_string(), list[0]["favourite"] == true)
+    };
+    let choose = async |s: &Server, label: &str| s.post("/api/streams/server", json!({"source": c, "label": label})).await.status();
+    assert_eq!(first(&s, "dubbed").await, ("Dub fast".to_string(), false));
+    assert_eq!(choose(&s, "Dub slow").await, 204);
+    assert_eq!(first(&s, "dubbed").await, ("Dub slow".to_string(), true));
+    // Remembered after a restart, and for the next title.
+    let s = s.restart().await;
+    assert_eq!(first(&s, "mixed").await, ("Dub slow".to_string(), true));
+    // One that does not work is passed over, and a sub does not win over a dub.
+    assert_eq!(choose(&s, "Dub dead").await, 204);
+    assert_eq!(first(&s, "dubbed").await, ("Dub fast".to_string(), false));
+    assert_eq!(choose(&s, "Sub fast").await, 204);
+    assert_eq!(first(&s, "dubbed").await, ("Dub fast".to_string(), false));
+    assert_eq!(first(&s, "subbed").await, ("Sub fast".to_string(), true));
+    assert_eq!(s.post("/api/streams/server", json!({"source": "conn-99", "label": "x"})).await.status(), 404);
+}
+
+#[tokio::test]
+async fn several_players_are_opened_at_the_same_time() {
+    let s = Server::start().await;
+    s.accept_risk().await;
+    let bp = json!({"display_name": "Films", "base_url": s.site, "allow_private_network": true, "extractors": {"embed_or_stream_url": "iframe@src"}});
+    let c = s.connect("site", &bp).await;
+    let start = Instant::now();
+    let list = s.json(&format!("/api/streams?source={c}&item=%2Fmany%2Fplayers")).await;
+    assert_eq!(list.as_array().unwrap().len(), 8, "{list:#}");
+    // One after the other they would take at least four seconds.
+    assert!(start.elapsed() < Duration::from_millis(3500), "{:?}", start.elapsed());
+    // A site that is busy for a moment is asked a second time.
+    assert_eq!(s.get(&format!("/api/streams?source={c}&item=%2Fbusy%2Fplayer")).await.status(), 200);
 }
 
 #[tokio::test]
@@ -394,6 +437,13 @@ async fn progress_and_my_list_survive_a_restart() {
     s.post("/api/progress", p.clone()).await;
     assert_eq!(s.json("/api/progress?source=conn-1&item=%2Ftv%2Fx").await[0]["completed"], true);
     assert_eq!(s.json("/api/home").await["continue_watching"], json!([]));
+    // Continue Watching goes on with the next episode, whose picture must be one of ours.
+    p["next"] = json!({"id": "/tv/x-2", "label": "Episode 2", "poster_url": "https://example.com/spy.gif"});
+    s.post("/api/progress", p.clone()).await;
+    let home = s.json("/api/home").await;
+    let next = &home["continue_watching"][0];
+    assert_eq!((text(next, "/episode_id"), text(next, "/episode_label"), next["position_secs"].as_f64()), ("/tv/x-2", "Episode 2", Some(0.0)));
+    assert!(!next.to_string().contains("spy"), "{next}");
     p["position_secs"] = json!(-1);
     assert_eq!(s.post("/api/progress", p).await.status(), 400);
     let gone = s.request("DELETE", "/api/mylist?source=conn-1&item=%2Ftv%2Fx").send().await.unwrap();
