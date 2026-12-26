@@ -4,10 +4,10 @@ app=io.github.t4fs.rustflix
 dir=$(adb shell pm path $app | tr -d '\r' | sed 's/^package://; s/base.apk$//')
 F=$(adb shell "ls $dir/lib/*/libffmpeg.so" | tr -d '\r' | head -1)
 hard='/sdcard/Movies/Rustflix\ Films/Hard\ Case\ \(2024\).mkv'
-echo "$F"
+L=$(dirname "$F"); echo "$F"
 try() {
   echo "--- $1"; shift
-  adb shell "cd /data/local/tmp && rm -rf o && mkdir o && time timeout 45 $F -nostdin -hide_banner -y -loglevel info -stats_period 9 $* < /dev/null 2>&1; ls -la o | tail -5" | tr '\r' '\n' | grep -vE "^ *(Metadata|encoder|title|DURATION|handler|vendor|Stream mapping)|^$" | tail -14 | cut -c1-230
+  adb shell "cd /data/local/tmp && rm -rf o && mkdir o && export LD_LIBRARY_PATH=$L; time timeout 45 $F -nostdin -hide_banner -y -loglevel info -stats_period 9 $* < /dev/null 2>&1; ls -la o | tail -5" | tr '\r' '\n' | grep -vE "^ *(Metadata|encoder|title|DURATION|handler|vendor|Stream mapping)|^$" | tail -14 | cut -c1-230
 }
 enc="-c:v h264_mediacodec -b:v 4M"
 scale="scale=1280:720,format=nv12"
