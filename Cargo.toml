@@ -1,6 +1,6 @@
 [package]
 name = "rustflix"
-version = "1.1.0-beta"
+version = "1.2.0-beta"
 edition = "2024"
 license = "MIT"
 description = "Home streaming server and web-to-API bridge for old and new devices"

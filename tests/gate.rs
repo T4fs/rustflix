@@ -486,7 +486,7 @@ async fn filters_and_suggestions_know_what_the_pages_say() {
 }
 
 #[tokio::test]
-async fn connections_are_shown_to_others_only_when_shared_and_without_secrets() {
+async fn connections_are_shown_to_others_until_hidden_and_without_secrets() {
     let (a, b) = (Server::start().await, Server::start().await);
     a.accept_risk().await;
     b.accept_risk().await;
@@ -495,9 +495,11 @@ async fn connections_are_shown_to_others_only_when_shared_and_without_secrets() 
     let id = a.connect("site", &bp).await.replace("conn-", "");
     let address = a.base.replace("http://", "");
     let look = async || b.json(&format!("/api/nearby?address={address}")).await;
-    assert_eq!(look().await["others"][0]["connections"], json!([]), "nothing is shown before the owner says so");
-    let put = a.request("PUT", &format!("/api/connections/{id}")).json(&json!({"shared": true})).send().await.unwrap();
-    assert_eq!(put.status(), 200);
+    let show = async |on: bool| a.request("PUT", &format!("/api/connections/{id}")).json(&json!({"shared": on})).send().await.unwrap().status();
+    assert_eq!(look().await["others"][0]["connections"].as_array().unwrap().len(), 1, "a new connection is visible at home");
+    assert_eq!(show(false).await, 200);
+    assert_eq!(look().await["others"][0]["connections"], json!([]), "until its owner hides it");
+    assert_eq!(show(true).await, 200);
     a.post("/api/settings", json!({"device_name": "Living room"})).await;
     let seen = look().await;
     let offer = &seen["others"][0]["connections"][0];
@@ -518,6 +520,10 @@ async fn connections_are_shown_to_others_only_when_shared_and_without_secrets() 
     let read = b.post("/api/shared/code", json!({"code": format!("look at this: {}", text(&code, "/code"))})).await;
     assert_eq!(text(&read.json::<Value>().await.unwrap(), "/connections/0/name"), "Films");
     assert_eq!(b.post("/api/shared/code", json!({"code": "hello"})).await.status(), 400);
+    // A single one, to suggest it for the public list; not the one with the password.
+    let one = a.json(&format!("/api/shared/code?id={id}")).await;
+    assert_eq!((one["count"].as_u64(), text(&one, "/code").starts_with("RUSTFLIX1.")), (Some(1), true));
+    assert_eq!(a.get(&format!("/api/shared/code?id={own}")).await.status(), 400);
     // Only addresses at home are asked.
     assert_eq!(b.get("/api/nearby?address=8.8.8.8:80").await.status(), 403);
     assert_eq!(a.get(&format!("/api/nearby?address={address}")).await.status(), 400, "that is itself");

@@ -362,6 +362,11 @@ textarea.input { min-height: 320px; font: 13px/1.5 Menlo, Consolas, monospace; w
 .peer-head i { -webkit-flex: none; flex: none; width: 48px; height: 48px; margin-right: 14px; padding: 12px; border-radius: 24px; background: rgba(var(--glow), .2); color: rgb(var(--glow)); }
 .peer-head h2 { margin: 0; line-height: 1.15; }
 .half.top { margin-top: 18px; }
+.btns.more { margin-top: 16px; }
+.btns.more > * { vertical-align: top; }
+.btns.more > div { display: inline-block; }
+.btns.more .btn { vertical-align: top; }
+.offer .about-it { display: block; color: #dcdce2; font-size: 14px; line-height: 19px; }
 .inline { display: -webkit-box; display: -webkit-flex; display: flex; max-width: 460px; margin: 12px auto 4px; }
 .inline .input { -webkit-box-flex: 1; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; margin-right: 10px; border-radius: 23px; }
 textarea.code-in { min-height: 92px; margin-bottom: 12px; white-space: normal; word-break: break-all; }

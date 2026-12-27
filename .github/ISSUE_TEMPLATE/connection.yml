@@ -1,0 +1,33 @@
+name: Suggest a connection
+description: A source for the public list that everyone can add with one click
+title: "Connection: "
+labels: [connection]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The easiest way is **Settings → Others' Connections → Suggest one of yours** in Rustflix, which fills in this form.
+        Everything here is public. The connection appears on the list once it has been reviewed.
+  - type: input
+    id: name
+    attributes: { label: Name }
+    validations: { required: true }
+  - type: input
+    id: about
+    attributes: { label: What is in it?, placeholder: "For example: free short films" }
+    validations: { required: true }
+  - type: input
+    id: why
+    attributes: { label: Why may it show this?, placeholder: "For example: official site, Creative Commons, public domain, my own server" }
+    validations: { required: true }
+  - type: textarea
+    id: code
+    attributes: { label: Code, description: It starts with RUSTFLIX1. }
+    validations: { required: true }
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights
+      options:
+        - label: The source has the right to show what it shows. Sites that stream films or series without permission are not accepted.
+          required: true

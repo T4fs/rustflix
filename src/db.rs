@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS connections (
     last_status TEXT,
     last_checked_at INTEGER,
     created_at INTEGER NOT NULL,
-    shared INTEGER NOT NULL DEFAULT 0
+    shared INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS local_libraries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -338,7 +338,7 @@ impl Db {
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(crate::titles::SCHEMA)?;
         if !has(&conn, "connections", "shared") {
-            conn.execute_batch("ALTER TABLE connections ADD COLUMN shared INTEGER NOT NULL DEFAULT 0")?;
+            conn.execute_batch("ALTER TABLE connections ADD COLUMN shared INTEGER NOT NULL DEFAULT 1")?;
         }
         if before_profiles(&conn) {
             add_profiles(&conn)?;
@@ -393,11 +393,13 @@ impl Db {
             .ok_or_else(|| AppError::NotFound("This connection no longer exists".into()))
     }
 
+    /// A new connection is visible to the other Rustflixes at home until its owner hides it. Databases made by version 1.1
+    /// would say otherwise, so it is written out.
     pub fn insert_connection(&self, name: &str, kind: &str, base_url: &str, blueprint: &Value) -> Result<i64> {
         let db = self.lock();
         db.execute(
-            "INSERT INTO connections (name, kind, base_url, blueprint_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![name, kind, base_url, blueprint.to_string(), now()],
+            "INSERT INTO connections (name, kind, base_url, blueprint_json, created_at, shared) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![name, kind, base_url, blueprint.to_string(), now(), !crate::nearby::personal(blueprint)],
         )?;
         Ok(db.last_insert_rowid())
     }

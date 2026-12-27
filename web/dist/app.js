@@ -3597,13 +3597,13 @@ RF.tabs.diagnostics = function (root) {
 };
 
 /* 45-others.js */
-/* Settings: Others' Connections. Every Rustflix keeps its connections on its own device and shows those its owner has
-   chosen to the other ones in the same network. */
+/* Settings: Others' Connections. On top the public list, which is reviewed. Then the other devices at home: every Rustflix
+   keeps its connections on its own device and shows them to the others there, except those its owner has hidden. */
 
 RF.kinds = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'M3U playlist' };
 
 RF.tabs.others = function (root) {
-  var devices = RF.el('div'), friend = RF.el('div'), mine = RF.el('div'), last = '', timer = null, looked = false;
+  var world = RF.el('div'), devices = RF.el('div'), friend = RF.el('div'), mine = RF.el('div'), last = '', timer = null, looked = false;
 
   /* A connection of somebody else, with the one button that matters. */
   function offer(c, from) {
@@ -3627,7 +3627,7 @@ RF.tabs.others = function (root) {
     };
     return RF.el('div.offer', null, [
       RF.mono(c.name),
-      RF.el('div.who', null, [RF.el('b', null, c.name), RF.el('span.muted', null, c.host + ' · ' + (RF.kinds[c.kind] || c.kind))]), button
+      RF.el('div.who', null, [RF.el('b', null, c.name), c.about ? RF.el('span.about-it', null, c.about) : null, RF.el('span.muted', null, c.host + ' · ' + (RF.kinds[c.kind] || c.kind))]), button
     ]);
   }
 
@@ -3637,6 +3637,52 @@ RF.tabs.others = function (root) {
       RF.el('div.peer-head', null, [RF.el('i', null, RF.icon(from ? 'heart' : 'screens')), RF.el('div', null, [RF.el('h2', null, s.name), RF.el('span.muted', null, !n ? 'Shows no connections' : n === 1 ? '1 connection' : n + ' connections')])]),
       RF.el('div', null, s.connections.map(function (c) { return offer(c, from); }))
     ]);
+  }
+
+  /* The list everyone can see. Nothing gets onto it by itself: people suggest a connection on GitHub, and it is reviewed. */
+  function everyone() {
+    var body = RF.el('div', null, RF.el('div.spin.left'));
+    RF.clear(world).appendChild(RF.el('section.panel.peer', null, [
+      RF.el('div.peer-head', null, [RF.el('i', null, RF.icon('globe')), RF.el('div', null, [RF.el('h2', null, 'From everywhere'), RF.el('span.muted', null, 'Suggested by people around the world, reviewed before it appears')])]),
+      body, RF.el('div.btns.more', null, RF.el('button.btn.small', { type: 'button', onclick: suggest }, [RF.icon('plus'), 'Suggest one of yours']))
+    ]));
+    RF.get('/api/public', null, RF.live(function (error, data) {
+      RF.clear(body);
+      if (error) { body.appendChild(RF.el('p.muted', null, 'The public list cannot be reached right now.')); return; }
+      if (!data.connections.length) { body.appendChild(RF.el('p.muted', null, 'Nothing here yet. The first one could be yours.')); }
+      data.connections.forEach(function (c) { body.appendChild(offer(c)); });
+    }));
+  }
+
+  /* What is going to be public is shown before anything leaves this device; the last step happens on GitHub. */
+  function suggest() {
+    RF.get('/api/connections', null, RF.live(function (error, rows) {
+      var about = RF.el('input.input', { type: 'text', maxlength: '200', placeholder: 'For example: free short films' }), go = RF.el('div'), ok, choice, box;
+      if (error) { RF.toast(error.message); return; }
+      if (!rows.length) { RF.toast('Connect something first, then you can suggest it'); return; }
+      function ready() {
+        RF.clear(go);
+        if (!ok.box.checked || !about.value) { go.appendChild(RF.el('button.btn.main', { type: 'button', disabled: true }, 'Continue on GitHub')); return; }
+        RF.get('/api/shared/code', { id: choice }, RF.live(function (problem, data) {
+          var c = rows.filter(function (r) { return String(r.id) === String(choice); })[0];
+          if (problem) { RF.toast(problem.message); return; }
+          RF.clear(go).appendChild(RF.el('a.btn.main', { target: '_blank', rel: 'noopener', href: 'https://github.com/T4fs/rustflix/issues/new' + RF.query({
+            template: 'connection.yml', title: 'Connection: ' + c.name, name: c.name, about: about.value, code: data.code
+          }) }, 'Continue on GitHub'));
+        }));
+      }
+      choice = rows[0].id;
+      ok = RF.checkbox('This source has the right to show what it shows, and everyone may see that I suggested it.', false, ready);
+      about.oninput = function () { clearTimeout(RF.wordTimer); RF.wordTimer = setTimeout(RF.live(ready), 300); };
+      box = RF.el('section.panel', null, [
+        RF.el('h2', null, 'Suggest a connection for everyone'),
+        RF.el('p', null, 'Its name, address and rules become public. Cookies, keys and what you watch do not. You need a free GitHub account, and it appears once it has been reviewed.'),
+        RF.field('Connection', RF.select('Connection', rows.map(function (r) { return [String(r.id), r.name]; }), String(choice), function (v) { choice = v; ready(); })),
+        RF.field('What is in it?', about), ok, RF.el('div.btns.more', null, [go, RF.el('button.btn', { type: 'button', onclick: everyone }, 'Cancel')])
+      ]);
+      RF.clear(world).appendChild(box);
+      ready();
+    }));
   }
 
   function nobody() {
@@ -3680,12 +3726,23 @@ RF.tabs.others = function (root) {
   /* What this device shows, and the same as a text for friends elsewhere. */
   function own() {
     RF.get('/api/connections', null, RF.live(function (error, rows) {
-      var name = RF.el('input.input', { type: 'text', maxlength: '40', value: RF.settings.device_name }), list = RF.el('div'), copy;
+      var name = RF.el('input.input', { type: 'text', maxlength: '40', value: RF.settings.device_name }), list = RF.el('div'), copy, all;
       function shared() { return rows.filter(function (c) { return c.shared; }).length; }
       function label() {
         copy.disabled = !shared();
         RF.clear(copy).appendChild(RF.icon('copy'));
         copy.appendChild(document.createTextNode('Copy code for a friend'));
+        all.style.display = shared() < rows.length ? '' : 'none';
+      }
+      /* Connections from before version 1.2 are still hidden. */
+      function showAll() {
+        var left = rows.filter(function (c) { return !c.shared; });
+        function next() {
+          var c = left.shift();
+          if (!c) { own(); return; }
+          RF.request('PUT', '/api/connections/' + c.id, { shared: true }, function (problem) { if (problem) { RF.toast(problem.message); } next(); });
+        }
+        next();
       }
       if (error) { RF.clear(mine).appendChild(RF.failure(error, own)); return; }
       copy = RF.el('button.btn', { type: 'button', onclick: function () {
@@ -3694,6 +3751,7 @@ RF.tabs.others = function (root) {
           RF.copy(data.code, 'Code copied. Send it to a friend.');
         });
       } });
+      all = RF.el('button.btn', { type: 'button', onclick: showAll }, 'Show all');
       name.onchange = function () {
         RF.post('/api/settings', { device_name: name.value }, function (problem) {
           RF.toast(problem ? problem.message : 'Others now see this device as ' + (name.value || 'its usual name'));
@@ -3706,7 +3764,7 @@ RF.tabs.others = function (root) {
             if (problem) { RF.toast(problem.message); line.box.checked = !on; return; }
             c.shared = on;
             label();
-            RF.toast(on ? 'Others in this network can see ' + c.name : c.name + ' is hidden again');
+            RF.toast(on ? 'Others at home can see ' + c.name : c.name + ' is hidden');
           });
         });
         line.className += ' switch';
@@ -3715,10 +3773,10 @@ RF.tabs.others = function (root) {
       });
       label();
       RF.clear(mine).appendChild(RF.el('section.panel', null, [
-        RF.el('h2', null, 'What you show to others'),
-        RF.el('p', null, rows.length ? 'Nothing is visible until you switch it on. Cookies, keys and what you watch always stay on this device.' : 'Once you have connections of your own, you choose here which of them others may see.'),
+        RF.el('h2', null, 'What others at home see'),
+        RF.el('p', null, rows.length ? 'Other people in your home network see these connections. Switch off what you want to keep to yourself. Cookies, keys and what you watch always stay on this device.' : 'Your connections will be visible to others in your home network, and you can hide each of them here.'),
         list, rows.length ? RF.el('div.half.top', null, [RF.el('div', null, RF.field('Name of this device', name))]) : null,
-        rows.length ? copy : null
+        rows.length ? RF.el('div.btns', null, [copy, all]) : null
       ]));
     }));
   }
@@ -3745,13 +3803,15 @@ RF.tabs.others = function (root) {
     ]);
   }
 
-  root.appendChild(RF.el('p.lead', null, 'See what other people in your home have connected and add it with one click. There is no server in between: every connection stays on the device of its owner.'));
+  root.appendChild(RF.el('p.lead', null, 'Add what others use with one click: from the public list, from the devices in your home, or from a friend.'));
+  root.appendChild(world);
   root.appendChild(devices);
   root.appendChild(friend);
   root.appendChild(mine);
   root.appendChild(fromFriend());
   RF.leave = function () { clearTimeout(timer); };
   devices.appendChild(nobody());
+  everyone();
   look();
   own();
 };

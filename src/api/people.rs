@@ -69,7 +69,7 @@ pub struct Shown {
 }
 
 fn compare(app: &App, shelf: Shelf) -> Result<Shown> {
-    let own = app.db.connections()?.into_iter().map(|c| Shared { kind: c.kind, name: c.name, blueprint: c.blueprint }.place());
+    let own = app.db.connections()?.into_iter().map(|c| Shared { kind: c.kind, name: c.name, blueprint: c.blueprint, about: String::new() }.place());
     let own: HashSet<String> = own.collect();
     let offer = |c: Shared| Offer { have: own.contains(&c.place()), host: c.host(), connection: c };
     Ok(Shown { name: shelf.name, connections: shelf.connections.into_iter().map(offer).collect() })
@@ -89,9 +89,20 @@ pub async fn nearby(State(app): State<App>, Query(q): Query<NearbyQuery>) -> Res
     Ok(Json(json!({ "others": shown, "name": nearby::own_name(&app), "sharing": sharing })))
 }
 
+/// The list everyone can see, whatever network they are in.
+pub async fn public(State(app): State<App>) -> Result<Json<Shown>> {
+    Ok(Json(compare(&app, nearby::public(&app).await?)?))
+}
+
+#[derive(Deserialize)]
+pub struct CodeQuery {
+    /// Only this connection.
+    id: Option<i64>,
+}
+
 /// The shared connections as a text for a friend.
-pub async fn code(State(app): State<App>) -> Result<Json<Value>> {
-    let shelf = nearby::own_shelf(&app)?;
+pub async fn code(State(app): State<App>, Query(q): Query<CodeQuery>) -> Result<Json<Value>> {
+    let shelf = q.id.map_or_else(|| nearby::own_shelf(&app), |id| nearby::single(&app, id))?;
     Ok(Json(json!({ "count": shelf.connections.len(), "code": nearby::to_code(&shelf)? })))
 }
 

@@ -1,0 +1,37 @@
+# The public list of connections. Someone suggests one with the form, and it gets onto the list when the owner of this
+# repository gives the issue the label "approved". Nobody else can set labels here.
+name: connections
+on:
+  issues:
+    types: [opened, labeled]
+permissions:
+  contents: write
+  issues: write
+concurrency: connections
+jobs:
+  labels:
+    if: github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh label create connection --color 6ca4ff --description "Suggested for the public list" --force
+          gh label create approved --color 60ded4 --description "Puts the suggested connection on the public list" --force
+  approve:
+    if: github.event.action == 'labeled' && github.event.label.name == 'approved'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: connections, path: list }
+      - run: node .github/connections.js "$GITHUB_EVENT_PATH" list/connections.json
+      - working-directory: list
+        run: |
+          git add connections.json
+          git diff --cached --quiet || git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Add a connection from issue ${{ github.event.issue.number }}"
+          git push -q
+      - if: always() && hashFiles('answer.txt') != ''
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh issue comment "${{ github.event.issue.number }}" --body-file answer.txt
+          ${{ job.status == 'success' }} && gh issue close "${{ github.event.issue.number }}" || true

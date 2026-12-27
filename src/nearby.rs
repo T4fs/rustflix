@@ -1,8 +1,12 @@
-//! Others' Connections: every Rustflix keeps its connections to itself, and shows those its owner has chosen to the other
-//! ones in the same home network. There is no server in between. For friends elsewhere the same connections fit into a text.
+//! Others' Connections: every Rustflix keeps its connections on its own device and shows them to the other ones in the same
+//! home network, except those its owner has hidden. There is no server in between. For friends elsewhere the same
+//! connections fit into a text.
 //!
-//! Cookies and access keys never leave this device, and only what is marked as shared is visible at all. Some playlists and
-//! add-ons carry the key in their address; those cannot be shared.
+//! Cookies and access keys never leave this device. Some playlists and add-ons carry the key in their address; those are
+//! never shared.
+//!
+//! The public list is different: it is read from GitHub, and nothing gets onto it by itself. Someone suggests a connection
+//! there, and the maker of Rustflix approves it.
 
 use crate::{
     api::without_secrets,
@@ -26,6 +30,9 @@ use std::{
 pub const SERVICE: &str = "_rustflix._tcp.local.";
 const PATIENCE: Duration = Duration::from_secs(4);
 const MOST: usize = 60;
+/// The public list, kept on a branch of its own in the repository of Rustflix.
+const PUBLIC: &str = "https://raw.githubusercontent.com/T4fs/rustflix/connections/connections.json";
+const PUBLIC_MOST: usize = 500;
 
 /// Another Rustflix that has announced itself in this network.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +49,9 @@ pub struct Shared {
     pub kind: String,
     pub name: String,
     pub blueprint: Value,
+    /// What is in it, for the public list.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about: String,
 }
 
 /// What may travel. Anything can be a key, so only headers that never are one go along.
@@ -59,7 +69,7 @@ fn fit_to_share(blueprint: Value) -> Value {
 
 impl Shared {
     fn from(row: ConnectionRow) -> Self {
-        Self { kind: row.kind, name: row.name, blueprint: fit_to_share(row.blueprint) }
+        Self { kind: row.kind, name: row.name, blueprint: fit_to_share(row.blueprint), about: String::new() }
     }
 
     fn address(&self) -> Option<url::Url> {
@@ -140,17 +150,18 @@ pub fn own_shelf(app: &App) -> Result<Shelf> {
 }
 
 /// Other people's text is not trusted: known kinds, short names, a web address, and no secrets or odd headers.
-fn accept(shelf: Shelf) -> Shelf {
+fn accept(shelf: Shelf, most: usize) -> Shelf {
     let ok = |c: &Shared| matches!(c.kind.as_str(), "site" | "stremio" | "m3u") && !c.host().is_empty() && c.blueprint.to_string().len() < 60_000;
     let clean = |c: Shared| Shared {
         name: c.name.chars().filter(|c| !c.is_control()).take(60).collect(),
         kind: c.kind,
         blueprint: fit_to_share(c.blueprint),
+        about: c.about.chars().filter(|c| !c.is_control()).take(200).collect(),
     };
     Shelf {
         id: shelf.id.chars().filter(char::is_ascii_alphanumeric).take(32).collect(),
         name: shelf.name.chars().filter(|c| !c.is_control()).take(40).collect(),
-        connections: shelf.connections.into_iter().filter(ok).take(MOST).map(clean).collect(),
+        connections: shelf.connections.into_iter().filter(ok).take(most).map(clean).collect(),
     }
 }
 
@@ -163,7 +174,35 @@ async fn ask(app: &App, address: SocketAddr) -> Result<Shelf> {
     let resp = client.get(format!("http://{address}/api/shared")).timeout(PATIENCE).send().await?.error_for_status()?;
     let body = read_limited(resp, 2 << 20).await?;
     let shelf: Shelf = serde_json::from_slice(&body).map_err(|_| AppError::Upstream("This is not a Rustflix of version 1.1 or later".into()))?;
-    Ok(accept(shelf))
+    Ok(accept(shelf, MOST))
+}
+
+/// The public list. It is asked for only when somebody opens it, and then kept for ten minutes.
+pub async fn public(app: &App) -> Result<Shelf> {
+    if let Some(s) = app.cache.get("public-list", Duration::from_secs(600)) {
+        return Ok(s);
+    }
+    let address = std::env::var("RUSTFLIX_LIST").unwrap_or_else(|_| PUBLIC.into());
+    let resp = app.http.client("public", false)?.get(address).timeout(PATIENCE * 2).send().await?.error_for_status()?;
+    let body = read_limited(resp, 8 << 20).await?;
+    let shelf = read_public(&body)?;
+    app.cache.put("public-list".into(), &shelf);
+    Ok(shelf)
+}
+
+fn read_public(body: &[u8]) -> Result<Shelf> {
+    let shelf = serde_json::from_slice(body).map_err(|_| AppError::Upstream("The public list could not be read".into()))?;
+    Ok(accept(shelf, PUBLIC_MOST))
+}
+
+/// One connection on its own, to suggest it for the public list.
+pub fn single(app: &App, id: i64) -> Result<Shelf> {
+    let row = app.db.connection(id)?;
+    if personal(&row.blueprint) {
+        return Err(AppError::BadRequest(format!("The address of {} contains your personal access, so it stays on this device", row.name)));
+    }
+    let shelf = accept(Shelf { id: String::new(), name: String::new(), connections: vec![Shared::from(row)] }, 1);
+    if shelf.connections.is_empty() { Err(AppError::BadRequest("Only websites, add-ons, playlists and APIs can be shared".into())) } else { Ok(shelf) }
 }
 
 /// What all others in this network show, in the order of their names.
@@ -205,7 +244,7 @@ pub fn from_code(text: &str) -> Result<Shelf> {
     let packed = URL_SAFE_NO_PAD.decode(&body[..end]).map_err(|_| AppError::BadRequest("The code is incomplete. Copy all of it.".into()))?;
     let mut json = Vec::new();
     GzDecoder::new(packed.as_slice()).take(4 << 20).read_to_end(&mut json).map_err(|_| AppError::BadRequest("The code is damaged. Copy it again.".into()))?;
-    Ok(accept(serde_json::from_slice(&json).map_err(|_| wrong())?))
+    Ok(accept(serde_json::from_slice(&json).map_err(|_| wrong())?, MOST))
 }
 
 #[cfg(test)]
@@ -215,7 +254,7 @@ mod tests {
 
     fn shelf() -> Shelf {
         let blueprint = json!({"base_url": "https://www.example.com/films", "headers": {"Referer": "https://example.com/"}, "extractors": {"cards": "div.card"}});
-        Shelf { id: "abc123".into(), name: "Living room".into(), connections: vec![Shared { kind: "site".into(), name: "Example".into(), blueprint }] }
+        Shelf { id: "abc123".into(), name: "Living room".into(), connections: vec![Shared { kind: "site".into(), name: "Example".into(), blueprint, about: String::new() }] }
     }
 
     #[test]
@@ -228,6 +267,15 @@ mod tests {
         for bad in ["hello", "RUSTFLIX1.", "RUSTFLIX1.AAAA", &code[..code.len() - 20]] {
             assert!(from_code(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_public_list_is_checked_like_everything_from_others() {
+        let entry = |i: usize| json!({"kind": "m3u", "name": format!("List {i}"), "about": "Free films\u{7}", "added": "2026-12-27", "blueprint": {"base_url": format!("https://lists.example/{i}.m3u")}});
+        let list = json!({"id": "public", "name": "Rustflix", "connections": (0..600).map(entry).collect::<Vec<_>>()});
+        let got = read_public(list.to_string().as_bytes()).unwrap();
+        assert_eq!((got.connections.len(), got.connections[0].about.as_str()), (PUBLIC_MOST, "Free films"));
+        assert!(read_public(b"404: Not Found").is_err());
     }
 
     #[test]
@@ -254,14 +302,15 @@ mod tests {
         s.connections[0].blueprint["headers"]["Cookie"] = json!("session=1");
         s.connections[0].blueprint["headers"]["X-My-Token"] = json!("abc");
         s.connections[0].blueprint["allow_private_network"] = json!(true);
-        s.connections.push(Shared { kind: "program".into(), name: "x".into(), blueprint: json!({"base_url": "https://a.example"}) });
-        s.connections.push(Shared { kind: "site".into(), name: "x".into(), blueprint: json!({"base_url": "file:///etc"}) });
+        let odd = |kind: &str, base: &str| Shared { kind: kind.into(), name: "x".into(), blueprint: json!({"base_url": base}), about: String::new() };
+        s.connections.push(odd("program", "https://a.example"));
+        s.connections.push(odd("site", "file:///etc"));
         s.name = format!("A\u{7}{}", "b".repeat(100));
-        let got = accept(s);
+        let got = accept(s, MOST);
         assert_eq!(got.connections, shelf().connections);
         assert_eq!(got.name.chars().count(), 40);
         assert_eq!(got.connections[0].host(), "example.com");
-        let place = |kind: &str, base: &str| Shared { kind: kind.into(), name: "x".into(), blueprint: json!({"base_url": base}) }.place();
+        let place = |kind: &str, base: &str| odd(kind, base).place();
         assert_eq!(place("site", "https://www.example.com/films"), place("site", "http://example.com"));
         assert_ne!(place("site", "http://example.com:81"), place("site", "http://example.com:82"));
         assert_ne!(place("m3u", "https://lists.example/us.m3u"), place("m3u", "https://lists.example/uk.m3u"));

@@ -59,7 +59,7 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🎚️ Filters across all sources</b><br><sub>Genre, season, year, type, status, language, rating, episodes and source, in any combination.</sub></td>
-<td width="50%" valign="top"><b>🤝 Others' Connections</b><br><sub>See what the other Rustflixes in your home network have connected, and add it with one click.</sub></td>
+<td width="50%" valign="top"><b>🤝 Others' Connections</b><br><sub>Add with one click what others use: from the [public list](https://t4fs.github.io/rustflix/#connections), or from the other devices in your home.</sub></td>
 </tr>
 </table>
 
@@ -87,7 +87,7 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 
 ### 💻 Windows 10 and 11
 
-The newest version is **1.1 (beta)**. It is fresh, so [tell me](https://github.com/T4fs/rustflix/issues/new) if something does not work.
+The newest version is **1.2 (beta)**. It is fresh, so [tell me](https://github.com/T4fs/rustflix/issues/new) if something does not work.
 
 1. Download **[Rustflix.exe](https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe)** and double-click it. That is all: nothing gets installed, and Rustflix opens in a window of its own.
 2. The app is new and carries no paid certificate, so Windows may stop it. Then choose **More info** and **Run anyway**.
@@ -261,10 +261,13 @@ More old and new devices are planned.
 *Test Details* fills in an episode id, and *Test Stream* looks for the video. Change a rule and test again until it
 fits, then save. *Export* leaves out cookies and access keys, so the text can be shared.
 
-**Settings → Others' Connections** shows what every other Rustflix in your home network has connected, and adds it with one
-click. There is no server and no database in between: each connection stays on the device of its owner, who chooses which ones
-others may see. Nothing is shown at first, and cookies and access keys are never passed on. For friends elsewhere, the same
-page makes a code to send with any messenger.
+**Settings → Others' Connections** has two lists, and adds anything on them with one click:
+
+- **From everywhere:** the [public list](https://t4fs.github.io/rustflix/#connections), a [file on GitHub](https://github.com/T4fs/rustflix/tree/connections). Nothing gets there by itself. *Suggest one of yours* fills in a form, and the connection appears once it has been approved. Sites that stream without permission are not accepted.
+- **At home:** what every other Rustflix in your home network has connected. Your own connections are visible there too, until you hide them with their switch.
+
+Each connection stays on the device of its owner. Cookies and access keys are never passed on, and connections with a key in
+their address are not shared at all. For a friend, the same page makes a code to send with any messenger.
 
 What cannot work: DRM-protected streams, sites that show a browser check or captcha, and sites that need a sign-in
 (unless you add your own session cookie as a header).
@@ -349,13 +352,13 @@ request and its files are deleted.
 |---|---|
 | **Server** | One Rust program with Axum. The database (SQLite) is built in |
 | **Video** | FFmpeg, with x264 or the encoder of your NVIDIA, Intel or AMD graphics, whichever is fastest |
-| **Pages** | 178 KB of hand-written ES5. No framework, and everything comes from your own PC or phone |
+| **Pages** | 182 KB of hand-written ES5. No framework, and everything comes from your own PC or phone |
 | **Windows app** | The same server in a window of WebView2, the part of Edge that comes with Windows ([src/desktop](src/desktop)) |
 | **Android app** | The same server as a program inside a small Java app, with FFmpeg under the LGPL ([android](android)) |
 | **Firefox and Zen** | [hls.js](https://github.com/video-dev/hls.js) plays HLS there. Browsers that can do it themselves, like Safari on the iPad, never load it |
 | **Glass** | [06-glass.js](web/src/js/06-glass.js), the optics of [liquid-rust](https://github.com/al1h3n/liquid-rust) translated to WebGL 1 |
 | **Suggestions and filters** | A memory of the titles your sources have ([titles.rs](src/titles.rs)), filled while you use Rustflix ([learn.rs](src/learn.rs)), and a small formula for taste ([suggest.rs](src/suggest.rs)) |
-| **Tests** | 142, from single rules up to connecting, browsing, playing and converting. GitHub also tries both apps, on Windows and on two virtual phones |
+| **Tests** | 143, from single rules up to connecting, browsing, playing and converting. GitHub also tries both apps, on Windows and on two virtual phones |
 
 <details>
 <summary><b>Work on it yourself</b></summary>

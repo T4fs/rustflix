@@ -43,6 +43,7 @@ pub fn routes() -> Router<App> {
         .route("/api/shared", get(people::shared))
         .route("/api/shared/code", get(people::code).post(people::read_code))
         .route("/api/nearby", get(people::nearby))
+        .route("/api/public", get(people::public))
         .route("/api/settings", get(manage::settings).post(manage::save_settings))
         .route("/api/connections", get(manage::connections).post(manage::add_connection))
         .route("/api/connections/accept-risk", post(manage::accept_risk))

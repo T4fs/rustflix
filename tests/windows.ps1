@@ -45,9 +45,13 @@ try {
   $s = Until 30 { Ask '/api/settings' }
   Check 'the server answers' $s ("after {0:N1} s, {1}, {2}" -f $clock.Elapsed.TotalSeconds, $s.machine, $s.lan_url)
   Check 'the page comes from inside the program' ((Ask '/') -match 'Rustflix') ''
-  Start-Sleep 8
-  $b = Picture '1-first'
-  $colours = @{}; for ($x = 20; $x -lt $b.Width - 20; $x += 23) { for ($y = 60; $y -lt $b.Height - 20; $y += 23) { $colours[$b.GetPixel($x, $y).ToArgb()] = 1 } }
+  # A slow machine shows the start screen for a while.
+  $wait = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    Start-Sleep 5
+    $b = Picture '1-first'
+    $colours = @{}; for ($x = 20; $x -lt $b.Width - 20; $x += 23) { for ($y = 60; $y -lt $b.Height - 20; $y += 23) { $colours[$b.GetPixel($x, $y).ToArgb()] = 1 } }
+  } until ($colours.Count -gt 40 -or $wait.Elapsed.TotalSeconds -gt 45)
   Check 'the page is drawn in the window' ($colours.Count -gt 40) "$($colours.Count) colours, $($b.Width) x $($b.Height)"
   Check 'the window has the title of the page' ((Title) -match 'Rustflix') (Title)
   $data = Get-ChildItem "$work\data" | ForEach-Object Name
