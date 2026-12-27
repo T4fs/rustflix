@@ -196,6 +196,22 @@ main, footer { position: relative; z-index: 1; }
 .all a, .ready p a, .ready li a, .ask p a, .fine a { color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .4); }
 
 /* ---- small things ---- */
+.share { padding-top: 104px; }
+.tiles { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -8px; }
+.tiles .wait { padding: 0 8px; color: #a3a3ae; }
+.tile { width: 33.33%; padding: 0 8px 16px; }
+.tile-in { position: relative; height: 100%; padding: 22px 22px 78px; border: 1px solid rgba(255, 255, 255, .09); border-radius: 22px; background: rgba(255, 255, 255, .055); }
+.tile i { display: block; width: 48px; height: 48px; margin-bottom: 14px; border-radius: 15px; background: -webkit-linear-gradient(315deg, #3d6bff, #60ded4); background: linear-gradient(135deg, #3d6bff, #60ded4); color: #08080a; font-size: 21px; font-style: normal; font-weight: 700; line-height: 48px; text-align: center; }
+.tile h3 { font-size: 23px; line-height: 1.2; }
+.tile p { margin-top: 6px; color: #cfcfd8; font-size: 16px; line-height: 1.45; }
+.tile small { display: block; margin-top: 8px; color: #a3a3ae; font-size: 14px; word-break: break-word; }
+.tile button { position: absolute; left: 22px; bottom: 20px; height: 42px; padding: 0 20px; border: 0; border-radius: 21px; background: rgba(255, 255, 255, .13); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+a.tile-in { display: block; color: inherit; text-decoration: none; }
+.tile .open { padding-bottom: 22px; border: 2px dashed rgba(255, 255, 255, .17); background: none; }
+.tile .open i { background: rgba(255, 255, 255, .11); color: #fff; }
+.tile .open:hover { border-color: rgba(255, 255, 255, .4); }
+.share .how { max-width: 760px; margin-top: 10px; color: #a3a3ae; font-size: 15.5px; }
+.share .how b { color: #f5f5f7; font-weight: 600; }
 .bits { padding-top: 84px; }
 .bits ul { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -26px -34px; }
 .bits li { width: 33.33%; padding: 0 26px 34px; }
@@ -351,6 +367,8 @@ footer .ribs { opacity: .8; -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0)
   .pair, .room, #start, .news, .ask { margin-top: 10px; padding-top: 86px; }
   .bits { padding-top: 60px; }
   .bits li { width: 50%; }
+  .share { padding-top: 72px; }
+  .tile { width: 50%; }
   .news-head { display: block; }
   .news-head .btn { margin: 20px 0 0; }
   .log { min-height: 0; }
@@ -378,6 +396,9 @@ footer .ribs { opacity: .8; -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0)
   .apps { display: -webkit-box; display: -webkit-flex; display: flex; margin-right: -10px; }
   .apps .btn { -webkit-box-flex: 1; -webkit-flex: 1 1 0; flex: 1 1 0; padding: 0 8px; text-align: center; }
   .hero { padding-top: 304px; }
+  .tile { width: 100%; }
+  /* Five would not fit side by side. */
+  .dock a[href="#pc"] { display: none; }
   .dock { left: 12px; right: 12px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-transform: none; transform: none; }
   .dock a { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; padding: 0 6px; font-size: 14.5px; text-align: center; }
   .bits ul { display: block; margin: 0; }

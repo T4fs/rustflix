@@ -346,7 +346,7 @@
   /* The tab of the part that crosses the upper half of the window. */
   function scrolled() {
     var line = window.innerHeight * 0.42, found = null, start = id('start').getBoundingClientRect();
-    each(places, function (p, i) { if (p.getBoundingClientRect().top < line) { found = tabs[i]; } });
+    each(places, function (p, i) { if (p.getBoundingClientRect().top < line) { found = tabs[i].offsetWidth ? tabs[i] : null; } });
     /* The panel to get Rustflix has no tab, it has the white button. */
     if (start.top < line && start.bottom > line) { found = null; }
     if (found === reading) { return; }
@@ -428,6 +428,63 @@
       c.fillRect(0, 0, w, h);
     }
   };
+
+  /* ---- the connections people share ---- */
+
+  (function () {
+    var box = id('tiles'), wait = id('tiles-wait'), xhr = new XMLHttpRequest(), kinds = { site: 'Website or API', stremio: 'Stremio add-on', m3u: 'Playlist' };
+    /* The list comes from other people, so everything in it is set as text and never as HTML. */
+    function el(tag, text, parent) { var n = document.createElement(tag); if (text) { n.appendChild(document.createTextNode(text)); } parent.appendChild(n); return n; }
+    function copy(code, button) {
+      var field = document.createElement('textarea'), done = false;
+      field.value = code;
+      field.setAttribute('readonly', 'readonly');
+      field.style.cssText = 'position:fixed;top:0;left:-999px';
+      document.body.appendChild(field);
+      field.focus();
+      field.setSelectionRange(0, code.length);
+      try { done = document.execCommand('copy'); } catch (e) { /* the app has the list as well */ }
+      document.body.removeChild(field);
+      button.firstChild.nodeValue = done ? 'Copied. Paste it in Rustflix' : 'Add it inside Rustflix';
+      setTimeout(function () { button.firstChild.nodeValue = 'Copy code'; }, 4000);
+    }
+    function tile(c) {
+      var part = el('div', '', box), inside = el('div', '', part), name = String(c.name || ''), base = (c.blueprint && c.blueprint.base_url) || '', button;
+      part.className = 'tile';
+      inside.className = 'tile-in';
+      el('i', name.charAt(0).toUpperCase(), inside).setAttribute('aria-hidden', 'true');
+      el('h3', name, inside);
+      el('p', String(c.about || ''), inside);
+      el('small', (kinds[c.kind] || c.kind) + ' \u00b7 ' + String(base).replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''), inside);
+      if (c.code) {
+        button = el('button', 'Copy code', inside);
+        button.type = 'button';
+        button.onclick = function () { copy(String(c.code), button); };
+      }
+    }
+    xhr.open('GET', 'https://raw.githubusercontent.com/T4fs/rustflix/connections/connections.json', true);
+    xhr.onload = function () {
+      var list = null;
+      try { list = JSON.parse(xhr.responseText).connections; } catch (e) { list = null; }
+      if (xhr.status !== 200 || !list) { return; }
+      box.removeChild(wait);
+      each(list.slice(-60).reverse(), tile);
+      (function () {
+        var part = el('div', '', box), a = el('a', '', part);
+        part.className = 'tile';
+        a.className = 'tile-in open';
+        a.href = 'https://github.com/T4fs/rustflix/issues/new?template=connection.yml';
+        el('i', '+', a).setAttribute('aria-hidden', 'true');
+        el('h3', 'Yours could be here', a);
+        el('p', 'Suggest a source that may be shared. It appears once it has been reviewed.', a);
+      }());
+      wide = 0;
+      resized();
+      stir(400, true);
+    };
+    xhr.onerror = function () { wait.firstChild.nodeValue = 'The list cannot be loaded right now. You also find it in Rustflix under Settings, Others\u2019 Connections.'; };
+    xhr.send();
+  }());
 
   /* ---- start ---- */
 

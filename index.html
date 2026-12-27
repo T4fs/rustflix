@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="The white star of Rustflix in front of ribbed glass, and the words: Movie night on every screen you own">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Raise the number behind page.css, glass.js and page.js whenever they change; browsers keep the old ones for a while. -->
-<link rel="stylesheet" href="page.css?5">
+<link rel="stylesheet" href="page.css?6">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -29,7 +29,7 @@
 <header class="top" id="top">
   <div class="wrap">
     <a class="brand" id="brand" href="./"><img src="star.svg" width="42" height="42" alt=""><b>Rustflix</b></a>
-    <nav class="dock" id="dock" aria-label="On this page"><a href="#pc">How it works</a><a href="#devices">Devices</a><a href="#updates">Updates</a><a href="#questions">Questions</a></nav>
+    <nav class="dock" id="dock" aria-label="On this page"><a href="#pc">How it works</a><a href="#devices">Devices</a><a href="#connections">Connections</a><a href="#updates">Updates</a><a href="#questions">Questions</a></nav>
     <div class="right">
       <a class="code" id="code" href="https://github.com/T4fs/rustflix" aria-label="Rustflix on GitHub" title="Rustflix on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
       <a class="btn main small" href="#start">Get Rustflix</a>
@@ -42,7 +42,7 @@
 
 <main id="main">
   <section class="hero wrap">
-    <p class="fresh"><a href="#update-19"><b>1.1 beta</b> Profiles, filters and two apps <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
+    <p class="fresh"><a href="#connections"><b>New</b> Connections from everywhere <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
     <h1>Movie night on every screen you own</h1>
     <p class="lead">Rustflix runs on your PC or on a phone. The old iPad, the TV and everything else just open a web page and press play.</p>
     <div class="btns apps" id="apps"><a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.5H5zM2.5 18.5h19"/></svg>Windows app</a><a class="btn" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.8 18.3h2.4"/></svg>Android app</a></div>
@@ -155,12 +155,22 @@
     </ul>
   </section>
 
+  <section class="share wrap" id="connections">
+    <div class="news-head">
+      <div><h2>Connections people share</h2><p>Sources that anyone, anywhere, can add to their own Rustflix with one click.</p></div>
+      <a class="btn" href="https://github.com/T4fs/rustflix/issues/new?template=connection.yml">Suggest one</a>
+    </div>
+    <!-- page.js fills this with connections.json from the branch "connections". -->
+    <div class="tiles" id="tiles"><p class="wait" id="tiles-wait">The list is loading. You also find it in Rustflix under Settings, Others’ Connections.</p></div>
+    <p class="how">In Rustflix, open <b>Settings</b>, then <b>Others’ Connections</b>, and tap <b>Add</b>. Nothing gets on this list by itself: someone suggests a connection, and it is reviewed before it appears. Sites that show films without permission are not accepted.</p>
+  </section>
+
   <section class="wrap" id="start">
     <div class="ready" id="ready">
       <i class="grain"></i>
       <img class="star" src="star.svg" width="132" height="132" alt="">
       <h2>Ready for movie night?</h2>
-      <p>Choose what Rustflix runs on. Every other device only needs its browser. This is version 1.1 (beta).</p>
+      <p>Choose what Rustflix runs on. Every other device only needs its browser. This is version 1.2 (beta).</p>
       <div class="gets" id="gets">
         <div class="get" id="get-windows">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.5H5zM2.5 18.5h19"/></svg>Windows</h3>
@@ -196,7 +206,21 @@
       <!-- A new update: copy the first block, give it the next number (three places) and take "open" from the old one.
            The class is new, better or fixed. page.js does the rest. -->
       <div class="log-list" id="log-list">
-        <details class="up better" name="update" id="update-20" open>
+        <details class="up new" name="update" id="update-21" open>
+          <summary><span class="n">21</span><span class="t"><b>Connections from everywhere</b><small>27 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-27">27 December 2026</time></p>
+            <h3>Connections from everywhere</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A public list of connections, here on the website and in Rustflix under Others’ Connections</li><li>One click in Rustflix to add one of them</li><li>A form to suggest one of your own, filled in by Rustflix</li><li>New connections are visible to others in your home network by default, with a switch to hide each one</li></ul></div>
+              <div><h4>What it does</h4><p>Until now you could only see what others in the same home had connected. Now there is also a list that everyone sees, wherever they are. It lives in a file on GitHub, so there is still no database.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>Settings, Others’ Connections</i><i>This website</i></dd><dt>Stays the same</dt><dd><i>Connections you added before this version keep their switch as it was</i><i>What you watch, which is never shown</i></dd></dl>
+            <p class="note">Nothing gets on the public list by itself. Someone suggests a connection, and it is reviewed first. Connections with a password or key in their address are never shared.</p>
+          </article>
+        </details>
+        <details class="up better" name="update" id="update-20">
           <summary><span class="n">20</span><span class="t"><b>A proper card for the link</b><small>26 Dec 2026 · Better</small></span></summary>
           <article class="card">
             <p class="when"><em>Better</em><time datetime="2026-12-26">26 December 2026</time></p>
@@ -477,8 +501,8 @@
     <details><summary>Does Rustflix come with films?</summary><p>No. It plays your own files and the sources you connect. You are responsible for those, so only connect what you are allowed to watch.</p></details>
     <details><summary>Does it cost anything?</summary><p>No. Rustflix is free and open source, under the MIT License.</p></details>
     <details><summary>Do I need an account, or an app on each device?</summary><p>Neither. The other devices open a web page. On an iPad or iPhone you can add it to the Home Screen, and it looks like an app.</p></details>
-    <details><summary>Who can see what I watch?</summary><p>Your list and your progress stay on the PC or phone that runs Rustflix. It has no password: it answers only devices in your home network, and everyone there can use it.</p></details>
-    <details><summary>What does beta mean?</summary><p>Version 1.1 is brand new and has been tested on Windows and on virtual phones, but not on every device yet. If something does not work, <a href="https://github.com/T4fs/rustflix/issues/new">tell me</a>. Your sources, lists and progress are kept with every update.</p></details>
+    <details><summary>Who can see what I watch?</summary><p>Your list and your progress stay on the PC or phone that runs Rustflix. It has no password: it answers only devices in your home network, and everyone there can use it and see your connections, except those you hide. Nothing is published on the Internet unless you suggest it yourself.</p></details>
+    <details><summary>What does beta mean?</summary><p>Version 1.2 is brand new and has been tested on Windows and on virtual phones, but not on every device yet. If something does not work, <a href="https://github.com/T4fs/rustflix/issues/new">tell me</a>. Your sources, lists and progress are kept with every update.</p></details>
     <details><summary>Why does Windows warn me about Rustflix.exe?</summary><p>Windows warns about every app that few people have downloaded yet and that carries no paid certificate. Both apps are built by GitHub from the public code, and the release page lists their fingerprints.</p></details>
     <details><summary>Can a phone really be the server?</summary><p>Yes, that is what the Android app is for. Converting video costs battery, so plug the phone in for a long evening. Websites that only work in a full browser need Rustflix on a PC.</p></details>
     <details><summary>Does it work without the Internet?</summary><p>For the videos on your PC or phone, yes. The devices only need to be in the same network. Sources on the web need the Internet, of course.</p></details>
@@ -501,6 +525,6 @@
   </div>
 </footer>
 <script src="glass.js?5"></script>
-<script src="page.js?5"></script>
+<script src="page.js?6"></script>
 </body>
 </html>
