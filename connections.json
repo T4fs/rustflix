@@ -1,0 +1,22 @@
+{
+ "id": "public",
+ "name": "Rustflix",
+ "connections": [
+  {
+   "kind": "m3u",
+   "name": "Blender Open Movies",
+   "about": "Free animated short films by the Blender Foundation",
+   "added": "2026-12-27",
+   "blueprint": {
+    "version": 1,
+    "base_url": "https://raw.githubusercontent.com/T4fs/rustflix/connections/playlists/blender.m3u",
+    "display_name": "Blender Open Movies",
+    "media_types": [
+     "movie"
+    ],
+    "headers": {}
+   },
+   "code": "RUSTFLIX1.H4sIAAAAAAACCn2PS2vDMBCE_0qYs7Eo7UnH3Euh9FaC0WNTL5VXQiulDcb_vZgE2lOv82C-WcERFqX7xAEDxC0Ei9eu7Zz4GwNCFqHQOIvCvq_4ZNkby2P_jR8TSaR6eCkkh-d8YVIM8KlTqSwNdsWFqnIW2IcB3ilNvSZYzK0VtcZU9zV-cJu770o1ZGkkbQx5MW9PZzX1zmP-0JiS3DWxNjX-tj_eoCLrbk3_wi0U2U3tWmi_hWXXcRowk4tUFXbdtu20_QDUDNGaIAEAAA"
+  }
+ ]
+}

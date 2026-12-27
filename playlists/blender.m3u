@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 group-title="Blender Open Movies",Elephants Dream
+https://download.blender.org/ED/elephantsdream-720-h264-st-aac.mov
+#EXTINF:-1 group-title="Blender Open Movies",Tears of Steel
+https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov
