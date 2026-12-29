@@ -24,8 +24,8 @@ Every film of the three lists may be watched and shared freely: it is under a Cr
 | Film | By | Licence | Poster |
 |---|---|---|---|
 | [Charade (1963)](https://commons.wikimedia.org/wiki/File:Charade_(1963).webm) | Stanley Donen | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:Charade_(1963_poster).jpg) |
-| [Night of the Living Dead (1968)](https://commons.wikimedia.org/wiki/File:Night_of_the_Living_Dead_(1968).webm) | George A. Romero | Public domain | from the film |
-| [Nosferatu (1922)](https://commons.wikimedia.org/wiki/File:Nosferatu_(1922).webm) | F. W. Murnau / Henrik Galeen | Public domain | from the film |
+| [Night of the Living Dead (1968)](https://commons.wikimedia.org/wiki/File:Night_of_the_Living_Dead_(1968).webm) | George A. Romero | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:Zombies_NightoftheLivingDead.jpg) |
+| [Nosferatu (1922)](https://commons.wikimedia.org/wiki/File:Nosferatu_(1922).webm) | F. W. Murnau / Henrik Galeen | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:Nosferatu_(1922)_-_Count_Orlok_Standing_In_A_Wooden_Doorway_(Greyscale)_(cropped_01).png) |
 | [His Girl Friday (1940)](https://commons.wikimedia.org/wiki/File:His_Girl_Friday_(1940).webm) | Howard Hawks | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:His_Girl_Friday_(1940_poster)_crop.jpg) |
 | [The General (1926)](https://commons.wikimedia.org/wiki/File:The_General_(1926).webm) | Clyde Bruckman, Buster Keaton, direction; Al Boasberg, Clyde Bruckman, Buster Keaton, Char | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:The_General_(1926)_-_Movie_Poster_2.png) |
 | [Safety Last! (1923)](https://commons.wikimedia.org/wiki/File:Safety_Last!_(1923)_by_Fred_C._Newmeyer.webm) | Fred C. Newmeyer / Sam Taylor | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:Safetylast-1.jpg) |
@@ -34,7 +34,7 @@ Every film of the three lists may be watched and shared freely: it is under a Cr
 | [Sherlock Jr. (1924)](https://commons.wikimedia.org/wiki/File:Sherlock_Jr._(1924).webm) | Buster Keaton | Public domain | from the film |
 | [The Lost World (1925)](https://commons.wikimedia.org/wiki/File:The_Lost_World_(1925).webm) | Harry O. Hoyt | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:The_Lost_World_(1925)_-_film_poster_(cropped).jpg) |
 | [Steamboat Bill, Jr. (1928)](https://commons.wikimedia.org/wiki/File:Steamboat_Bill_Jr._(1928)_by_Charles_Riesner.webm) | Charles Riesner | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:Steamboat_Bill%2C_Jr._(United_Artists%2C_1928)._Pressbook_01.jpg) |
-| [A Trip to the Moon (1902)](https://commons.wikimedia.org/wiki/File:Le_Voyage_dans_la_Lune_(1902).webm) | Georges Méliès | Public domain | from the film |
+| [A Trip to the Moon (1902)](https://commons.wikimedia.org/wiki/File:Le_Voyage_dans_la_Lune_(1902).webm) | Georges Méliès | Public domain | [Public domain](https://commons.wikimedia.org/wiki/File:Le_Voyage_dans_la_lune.jpg) |
 
 ## Free Anime
 
