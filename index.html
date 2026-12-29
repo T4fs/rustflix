@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="The white star of Rustflix in front of ribbed glass, and the words: Movie night on every screen you own">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Raise the number behind page.css, glass.js and page.js whenever they change; browsers keep the old ones for a while. -->
-<link rel="stylesheet" href="page.css?6">
+<link rel="stylesheet" href="page.css?7">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -42,7 +42,7 @@
 
 <main id="main">
   <section class="hero wrap">
-    <p class="fresh"><a href="#connections"><b>New</b> Connections from everywhere <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
+    <p class="fresh"><a href="#update-22"><b>New</b> Tell it what you are into <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></p>
     <h1>Movie night on every screen you own</h1>
     <p class="lead">Rustflix runs on your PC or on a phone. The old iPad, the TV and everything else just open a web page and press play.</p>
     <div class="btns apps" id="apps"><a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.5H5zM2.5 18.5h19"/></svg>Windows app</a><a class="btn" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.8 18.3h2.4"/></svg>Android app</a></div>
@@ -170,7 +170,7 @@
       <i class="grain"></i>
       <img class="star" src="star.svg" width="132" height="132" alt="">
       <h2>Ready for movie night?</h2>
-      <p>Choose what Rustflix runs on. Every other device only needs its browser. This is version 1.2 (beta).</p>
+      <p>Choose what Rustflix runs on. Every other device only needs its browser. This is version 1.3, the first stable one.</p>
       <div class="gets" id="gets">
         <div class="get" id="get-windows">
           <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10.5H5zM2.5 18.5h19"/></svg>Windows</h3>
@@ -178,6 +178,7 @@
           <a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe">Download Rustflix.exe</a>
           <ol>
             <li>Double-click the file. It opens in a window of its own, and nothing gets installed.</li>
+            <li>Say what you are into: anime, movies or both. Rustflix connects sources that fit.</li>
             <li>The app is new, so Windows may stop it. Then choose <b>More info</b> and <b>Run anyway</b>.</li>
             <li>Close the window when you like. The star beside the clock keeps it running for the other devices.</li>
           </ol>
@@ -188,7 +189,7 @@
           <a class="btn main" href="https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.apk">Download Rustflix.apk</a>
           <ol>
             <li>Open the file on the phone and allow the installation from your browser.</li>
-            <li>Choose a folder with videos, or connect a source.</li>
+            <li>Say what you are into, and Rustflix connects sources that fit. Or choose a folder with your own videos.</li>
             <li>The app shows an address and a code. Open it on any other screen in the same Wi-Fi.</li>
           </ol>
         </div>
@@ -206,7 +207,21 @@
       <!-- A new update: copy the first block, give it the next number (three places) and take "open" from the old one.
            The class is new, better or fixed. page.js does the rest. -->
       <div class="log-list" id="log-list">
-        <details class="up new" name="update" id="update-21" open>
+        <details class="up new" name="update" id="update-22" open>
+          <summary><span class="n">22</span><span class="t"><b>Getting started</b><small>29 Dec 2026 · New</small></span></summary>
+          <article class="card">
+            <p class="when"><em>New</em><time datetime="2026-12-29">29 December 2026</time></p>
+            <h3>Getting started</h3>
+            <div class="facts">
+              <div><h4>What was added</h4><ul><li>A first page that asks what you are into: anime, movies or both</li><li>Two new lists to start with: free anime and classic films. The list of the Blender Foundation grew from two films to twelve</li><li>Films in the WebM format play at once in every browser that knows it</li></ul></div>
+              <div><h4>What it does</h4><p>A new Rustflix was empty, and you had to know where to look. Now you tap what you like. With one choice it picks the sources for you, with both you pick them yourself, and a minute later the first film plays.</p></div>
+            </div>
+            <h4>What it affects</h4>
+            <dl><dt>Changes</dt><dd><i>The first start of a new Rustflix</i><i>The empty home page, which leads there as well</i><i>WebM films, which no longer need FFmpeg on newer devices</i></dd><dt>Stays the same</dt><dd><i>Every Rustflix that already has sources or videos</i><i>Older devices such as the iPad 4, which still get WebM converted</i></dd></dl>
+            <p class="note">This is version 1.3, the first one without the word beta. The sources come from the public list, and every film in the three lists is under a free licence or in the public domain. <a href="https://github.com/T4fs/rustflix/blob/connections/playlists/CREDITS.md">Where they come from</a></p>
+          </article>
+        </details>
+        <details class="up new" name="update" id="update-21">
           <summary><span class="n">21</span><span class="t"><b>Connections from everywhere</b><small>27 Dec 2026 · New</small></span></summary>
           <article class="card">
             <p class="when"><em>New</em><time datetime="2026-12-27">27 December 2026</time></p>
@@ -498,11 +513,11 @@
 
   <section class="ask wrap" id="questions">
     <h2>Good to know</h2>
-    <details><summary>Does Rustflix come with films?</summary><p>No. It plays your own files and the sources you connect. You are responsible for those, so only connect what you are allowed to watch.</p></details>
+    <details><summary>Does Rustflix come with films?</summary><p>No. It plays your own files and the sources you connect. At the first start it offers lists of free films that are on the Internet. You are responsible for those, so only connect what you are allowed to watch.</p></details>
     <details><summary>Does it cost anything?</summary><p>No. Rustflix is free and open source, under the MIT License.</p></details>
     <details><summary>Do I need an account, or an app on each device?</summary><p>Neither. The other devices open a web page. On an iPad or iPhone you can add it to the Home Screen, and it looks like an app.</p></details>
     <details><summary>Who can see what I watch?</summary><p>Your list and your progress stay on the PC or phone that runs Rustflix. It has no password: it answers only devices in your home network, and everyone there can use it and see your connections, except those you hide. Nothing is published on the Internet unless you suggest it yourself.</p></details>
-    <details><summary>What does beta mean?</summary><p>Version 1.2 is brand new and has been tested on Windows and on virtual phones, but not on every device yet. If something does not work, <a href="https://github.com/T4fs/rustflix/issues/new">tell me</a>. Your sources, lists and progress are kept with every update.</p></details>
+    <details><summary>Is it finished?</summary><p>Version 1.3 is the first stable one, and it keeps growing. It has been tested on Windows and on virtual phones, but not on every device yet. If something does not work, <a href="https://github.com/T4fs/rustflix/issues/new">tell me</a>. Your sources, lists and progress are kept with every update.</p></details>
     <details><summary>Why does Windows warn me about Rustflix.exe?</summary><p>Windows warns about every app that few people have downloaded yet and that carries no paid certificate. Both apps are built by GitHub from the public code, and the release page lists their fingerprints.</p></details>
     <details><summary>Can a phone really be the server?</summary><p>Yes, that is what the Android app is for. Converting video costs battery, so plug the phone in for a long evening. Websites that only work in a full browser need Rustflix on a PC.</p></details>
     <details><summary>Does it work without the Internet?</summary><p>For the videos on your PC or phone, yes. The devices only need to be in the same network. Sources on the web need the Internet, of course.</p></details>

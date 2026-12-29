@@ -289,6 +289,7 @@ a.tile-in { display: block; color: inherit; text-decoration: none; }
 .card dd i { display: inline-block; margin: 0 7px 7px 0; padding: 5px 14px; border-radius: 17px; background: rgba(var(--k), .3); color: #fff; font-size: 15px; font-style: normal; line-height: 1.5; }
 .card dd ~ dd i { background: rgba(255, 255, 255, .08); color: #d3d6e0; }
 .note { margin-top: 12px; font-size: 15.5px; }
+.note a { text-decoration: underline; }
 
 /* ---- questions ---- */
 .news { margin-top: 40px; }
