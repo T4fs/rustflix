@@ -5,8 +5,8 @@
   {
    "kind": "m3u",
    "name": "Blender Open Movies",
-   "about": "Free animated short films by the Blender Foundation",
-   "added": "2026-12-27",
+   "about": "Free animated films by the Blender Foundation: Big Buck Bunny, Sintel, Sprite Fright and more",
+   "added": "2026-12-29",
    "blueprint": {
     "version": 1,
     "base_url": "https://raw.githubusercontent.com/T4fs/rustflix/connections/playlists/blender.m3u",
@@ -17,6 +17,38 @@
     "headers": {}
    },
    "code": "RUSTFLIX1.H4sIAAAAAAACCn2PS2vDMBCE_0qYs7Eo7UnH3Euh9FaC0WNTL5VXQiulDcb_vZgE2lOv82C-WcERFqX7xAEDxC0Ei9eu7Zz4GwNCFqHQOIvCvq_4ZNkby2P_jR8TSaR6eCkkh-d8YVIM8KlTqSwNdsWFqnIW2IcB3ilNvSZYzK0VtcZU9zV-cJu770o1ZGkkbQx5MW9PZzX1zmP-0JiS3DWxNjX-tj_eoCLrbk3_wi0U2U3tWmi_hWXXcRowk4tUFXbdtu20_QDUDNGaIAEAAA"
+  },
+  {
+   "kind": "m3u",
+   "name": "Classic Cinema",
+   "about": "Famous old films in the public domain: Charade, Night of the Living Dead, Nosferatu and more",
+   "added": "2026-12-29",
+   "blueprint": {
+    "version": 1,
+    "base_url": "https://raw.githubusercontent.com/T4fs/rustflix/connections/playlists/classics.m3u",
+    "display_name": "Classic Cinema",
+    "media_types": [
+     "movie"
+    ],
+    "headers": {}
+   },
+   "code": "RUSTFLIX1.H4sIAAAAAAACCnXPQUvEMBAF4L8i7xwaRE-57j8Qb7KUNJ21g8mkZCarS-l_l7KCXjzPe7xvNvCMgLVPmRMcJBZCwEtXu2T-gkOqIpSMqyjC24YPlqNRnvpv_JSjKqeHEwuVCIcpd1obiyFsuFJTroLw6DBFpbG3jIDFbNXgfYufwzvb0qeu1FIVI7Eh1eJfny_q2w_F_4H4NcdbZjX16T6twx00sx638T9YoZnjaLeVjm9Q6pUJZ4eF4kxNEbZ938_7NyiqRGoXAQAA"
+  },
+  {
+   "kind": "m3u",
+   "name": "Free Anime",
+   "about": "Anime everyone may watch: Sol Levante by Production I.G and the first classics from Japan",
+   "added": "2026-12-29",
+   "blueprint": {
+    "version": 1,
+    "base_url": "https://raw.githubusercontent.com/T4fs/rustflix/connections/playlists/anime.m3u",
+    "display_name": "Free Anime",
+    "media_types": [
+     "anime"
+    ],
+    "headers": {}
+   },
+   "code": "RUSTFLIX1.H4sIAAAAAAACCm2PsU7EMBBEfwVNbcVCXOWOhg9AdOgUOc4eWeGsLe8aOEX5dxRAgoJ65mnebOAZAbVPmRMcJK6EgMeudsn8AYdURCgZF1GE5w2vLAex3vXf-kMjurkXXgkOU-5UG4shbHijplwE4dZhikpjbxkBi1nV4H2L78ML29KnrtRSESOxIZXVP50u6tuPhv8j4WuO18xq6uOxOHybzKxHMP5ntNLMcbRrpeMCvjCcHRaKMzVF2PZ9P--foKkdYgwBAAA"
   }
  ]
 }
