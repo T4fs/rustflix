@@ -75,7 +75,7 @@ RF.shelfSource = function (items) {
   return items.length ? items[0].source_id : '';
 };
 
-/* Shown while there is nothing to watch yet: the three ways to go on. */
+/* Shown while there is nothing to watch yet: the ways to go on. */
 RF.welcome = function () {
   var here = RF.machine() === 'phone' ? 'this phone' : 'this PC', url = RF.settings && RF.settings.lan_url;
   function way(path, icon, title, text) {
@@ -85,6 +85,7 @@ RF.welcome = function () {
     RF.el('i.star'),
     RF.el('h1', null, 'Welcome to Rustflix'),
     RF.el('p', null, 'Your own streaming home. Add something to watch, then open it on any screen in the house.'),
+    way('/start', 'spark', 'Getting started', 'Say what you are into and get sources that fit.'),
     way('/settings/folders', 'folder', 'Add your videos', 'Choose a folder on ' + here + '.'),
     way('/settings/connections', 'globe', 'Connect a source', 'A website, an add-on, a playlist or an API you may use.'),
     way('/settings/devices', 'screens', 'Watch on another screen', url ? 'Open ' + url.replace('http://', '') + ' there, or scan a code.' : 'Get the address for your other devices.')
@@ -114,6 +115,7 @@ RF.pages.home = function (root) {
     RF.clear(root);
     root.className = home.hero.length ? 'page full' : 'page';
     if (home.empty) {
+      if (RF.isNew()) { RF.go('/start', true); return; }
       root.appendChild(RF.welcome());
       return;
     }

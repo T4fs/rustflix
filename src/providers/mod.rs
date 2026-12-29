@@ -401,7 +401,10 @@ pub fn build_with(fetcher: Fetcher, kind: &str, base_url: &str, blueprint: &serd
     let base = crate::net::parse_url(base_url, fetcher.access.allow_private)?;
     Ok(match kind {
         "stremio" => Arc::new(stremio::StremioProvider::new(fetcher, base)),
-        "m3u" => Arc::new(m3u::M3uProvider::new(fetcher, base)),
+        "m3u" => {
+            let only = blueprint["media_types"].as_array().filter(|t| t.len() == 1 && t[0] == "anime").map(|_| MediaType::Anime);
+            Arc::new(m3u::M3uProvider::new(fetcher, base, only))
+        }
         "site" => {
             let bp: blueprint::Blueprint = serde_json::from_value(blueprint.clone())
                 .map_err(|e| AppError::BadRequest(format!("The blueprint is not valid: {e}")))?;

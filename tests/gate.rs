@@ -211,6 +211,25 @@ async fn stremio_addons_share_ids_and_m3u_lists_work() {
     assert!(text(&streams, "/0/direct_url").ends_with("/master.m3u8"));
 }
 
+/// "Getting started" picks sources by their type, so a list of anime has to appear as anime.
+#[tokio::test]
+async fn a_list_of_anime_is_anime_and_webm_plays_where_it_can() {
+    let s = Server::start().await;
+    s.accept_risk().await;
+    let bp = json!({"display_name": "Free Anime", "base_url": format!("{}/anime.m3u", s.site), "allow_private_network": true, "media_types": ["anime"]});
+    let c = s.connect("m3u", &bp).await;
+    let list = s.json(&format!("/api/catalog?type=anime&source={c}")).await;
+    assert_eq!((list["items"].as_array().unwrap().len(), text(&list, "/items/0/media_type")), (2, "anime"), "{list:#}");
+    assert!(s.json(&format!("/api/catalog?type=movie&source={c}")).await["items"].as_array().unwrap().is_empty());
+    let one = list["items"].as_array().unwrap().iter().find(|i| i["title"] == "One").unwrap();
+    let ask = format!("/api/streams?source={c}&item={}", text(one, "/id"));
+    // An old tablet gets it converted, a browser that knows WebM plays it as it is.
+    assert!(s.json(&ask).await[0]["direct_url"].is_null());
+    let direct = s.json(&format!("{ask}&webm=1")).await;
+    assert!(text(&direct, "/0/direct_url").starts_with("/api/proxy/media/"), "{direct:#}");
+    assert_eq!(text(&direct, "/0/recommended"), "direct");
+}
+
 #[tokio::test]
 async fn the_fastest_dub_plays_first_and_sub_is_the_fallback() {
     let s = Server::start().await;

@@ -87,6 +87,8 @@ async function inspect() {
   // Notes of the system would lie over the app: "... isn't responding", because this phone is so slow, and how to leave full screen.
   // Google Play Services updates itself on a fresh phone and takes every app along that has asked it for a font.
   try { sh('pm disable-user --user 0 com.google.android.gms'); } catch (e) { /* not every phone has it */ }
+  // Without them the search app crashes over and over, and its message lies over the app.
+  try { sh('pm disable-user --user 0 com.google.android.googlequicksearchbox'); } catch (e) { /* the same */ }
   sh('settings put global hide_error_dialogs 1'); sh('settings put secure immersive_mode_confirmations confirmed');
 
   // On a slow virtual phone the home screen hangs, and the message about it would catch the Back button meant for the app.
@@ -104,8 +106,12 @@ async function inspect() {
 
   const page = await inspect();
   const title = await until(() => page.run('var h = document.querySelector("h1"); return h && h.innerText'), 20000);
-  check('the app shows the welcome page', /Welcome/.test(title || ''), title);
+  check('a new app asks what you are into', /into/.test(title || ''), title);
+  const seen = 'var t = [].slice.call(document.querySelectorAll(".begin .person")); return t.length === 2 && t.every(function (e) { return getComputedStyle(e).opacity === "1" && e.offsetHeight > 90; }) && t.map(function (e) { return e.innerText; })';
+  const tiles = await page.run(seen);
+  check('  and both answers can be seen at once', !!tiles, tiles);
   await sleep(1500); shot('welcome');
+  await sleep(4000); shot('welcome-later');
   const go = async (p, ready) => { await page.run(`history.pushState({ depth: 1 }, '', ${JSON.stringify(p)}); window.onpopstate(); return 1;`); await until(() => page.run('return !!(' + ready + ')'), 15000); await sleep(1200); };
   await go('/settings/devices', 'document.querySelector(".code svg")'); shot('devices');
   await go('/settings/folders', 'document.querySelector(".pick button")'); shot('folders');

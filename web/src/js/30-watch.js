@@ -204,7 +204,7 @@ RF.pages.watch = function (root, route) {
     /* When it did not work, there is still time for two more attempts. */
     if (known.id && !(known.error && known.tries < 3 && now - known.at > 20000)) { return; }
     ahead = { id: next.id, tries: known.tries + 1 };
-    ahead.request = RF.get('/api/streams', { source: source, item: item, episode: next.id }, RF.live(function (error, list) {
+    ahead.request = RF.get('/api/streams', { source: source, item: item, episode: next.id, webm: RF.webm() }, RF.live(function (error, list) {
       if (ahead.id !== next.id) { return; }
       ahead.request = null;
       ahead.error = error;
@@ -412,7 +412,7 @@ RF.pages.watch = function (root, route) {
     ahead = {};
     /* The addresses of some sites do not last long. */
     if (ready.list && new Date().getTime() - ready.at < 600000) { arrived(null, ready.list); return; }
-    streamRequest = RF.get('/api/streams', { source: source, item: item, episode: episode ? episode.id : '' }, RF.live(function (error, list) {
+    streamRequest = RF.get('/api/streams', { source: source, item: item, episode: episode ? episode.id : '', webm: RF.webm() }, RF.live(function (error, list) {
       streamRequest = null;
       arrived(error, list);
     }));

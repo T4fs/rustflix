@@ -107,6 +107,8 @@ type Loaded = Option<(Instant, Arc<Vec<Entry>>)>;
 pub struct M3uProvider {
     fetcher: Fetcher,
     url: Url,
+    /// A list of nothing but anime says so in its blueprint, because an address never tells.
+    only: Option<MediaType>,
     entries: Mutex<Loaded>,
 }
 
@@ -132,8 +134,13 @@ impl Entry {
 }
 
 impl M3uProvider {
-    pub fn new(fetcher: Fetcher, url: Url) -> Self {
-        Self { fetcher, url, entries: Mutex::new(None) }
+    pub fn new(fetcher: Fetcher, url: Url, only: Option<MediaType>) -> Self {
+        Self { fetcher, url, only, entries: Mutex::new(None) }
+    }
+
+    fn card(&self, e: &Entry) -> Card {
+        let card = e.card();
+        Card { media_type: self.only.unwrap_or(card.media_type), ..card }
     }
 
     async fn load(&self) -> Result<Arc<Vec<Entry>>> {
@@ -167,8 +174,8 @@ impl MediaProvider for M3uProvider {
         let mut shelves: Vec<Shelf> = Vec::new();
         for e in list.iter() {
             match shelves.iter().position(|s| s.title == e.group) {
-                Some(i) if shelves[i].items.len() < 40 => shelves[i].items.push(e.card()),
-                None if shelves.len() < 10 => shelves.push(Shelf { title: e.group.clone(), items: vec![e.card()] }),
+                Some(i) if shelves[i].items.len() < 40 => shelves[i].items.push(self.card(e)),
+                None if shelves.len() < 10 => shelves.push(Shelf { title: e.group.clone(), items: vec![self.card(e)] }),
                 _ => {}
             }
         }
@@ -180,7 +187,7 @@ impl MediaProvider for M3uProvider {
     }
 
     async fn browse(&self, q: &Browse) -> Result<CatalogPage> {
-        let all: Vec<Card> = self.load().await?.iter().map(Entry::card).filter(|c| c.media_type == q.media_type).collect();
+        let all: Vec<Card> = self.load().await?.iter().map(|e| self.card(e)).filter(|c| c.media_type == q.media_type).collect();
         let genres = genre_list(&all);
         let wanted = |c: &Card| q.genre.as_ref().is_none_or(|g| c.genres.iter().any(|x| x.eq_ignore_ascii_case(g)));
         let mut items: Vec<Card> = all.into_iter().filter(wanted).collect();
@@ -191,14 +198,14 @@ impl MediaProvider for M3uProvider {
     async fn search(&self, query: &str, page: u32) -> Result<CatalogPage> {
         let q = query.to_lowercase();
         let list = self.load().await?;
-        Ok(paginate(list.iter().filter(|e| e.title.to_lowercase().contains(&q)).map(Entry::card).collect(), page))
+        Ok(paginate(list.iter().filter(|e| e.title.to_lowercase().contains(&q)).map(|e| self.card(e)).collect(), page))
     }
 
     async fn details(&self, item_id: &str) -> Result<MediaDetails> {
         let entry = self.find(item_id).await?;
         let list = self.load().await?;
-        let related = list.iter().filter(|e| e.group == entry.group && e.id != entry.id).take(12).map(Entry::card).collect();
-        Ok(MediaDetails { card: entry.card(), related, ..MediaDetails::default() })
+        let related = list.iter().filter(|e| e.group == entry.group && e.id != entry.id).take(12).map(|e| self.card(e)).collect();
+        Ok(MediaDetails { card: self.card(&entry), related, ..MediaDetails::default() })
     }
 
     async fn resolve_streams(&self, item_id: &str, _episode: Option<&str>) -> Result<Vec<ResolvedStream>> {
@@ -222,6 +229,9 @@ impl MediaProvider for M3uProvider {
     }
 
     fn media_types(&self) -> Vec<MediaType> {
+        if let Some(t) = self.only {
+            return vec![t];
+        }
         let loaded = self.entries.try_lock().ok().and_then(|s| s.as_ref().map(|(_, l)| l.clone()));
         let mut types: Vec<MediaType> = loaded.map(|l| l.iter().map(Entry::media_type).collect()).unwrap_or_default();
         types.sort_unstable();

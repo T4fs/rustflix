@@ -76,6 +76,9 @@ pub struct StreamQuery {
     source: String,
     item: String,
     episode: Option<String>,
+    /// This browser plays WebM by itself.
+    #[serde(default)]
+    webm: u8,
 }
 
 fn subtitle(app: &App, source: &str, allow_private: bool, headers: &[(String, String)], t: &SubtitleTrack) -> Option<Subtitle> {
@@ -103,7 +106,7 @@ fn audio_tracks(p: &ffmpeg::Probe) -> Vec<AudioTrack> {
 }
 
 /// Registers a stream and describes how the iPad can play it.
-async fn playable(app: &App, source: &str, s: ResolvedStream) -> Option<Playable> {
+async fn playable(app: &App, source: &str, s: ResolvedStream, webm: bool) -> Option<Playable> {
     let access = app.access_for(source);
     let has_ffmpeg = app.tools().ffmpeg.is_some();
     let (target, headers) = match &s.location {
@@ -138,7 +141,7 @@ async fn playable(app: &App, source: &str, s: ResolvedStream) -> Option<Playable
             let path = u.split(['?', '#']).next().unwrap_or(u).to_ascii_lowercase();
             if s.kind == StreamKind::Dash {
                 reason = Some("DASH streams do not play on every device".into());
-            } else if s.kind == StreamKind::File && [".mkv", ".webm", ".avi", ".ts"].iter().any(|e| path.ends_with(e)) {
+            } else if s.kind == StreamKind::File && !(webm && path.ends_with(".webm")) && [".mkv", ".webm", ".avi", ".ts"].iter().any(|e| path.ends_with(e)) {
                 reason = Some("This file format does not play on every device".into());
                 direct_ok = false;
             }
@@ -197,7 +200,7 @@ pub async fn streams(State(app): State<App>, Query(q): Query<StreamQuery>) -> Re
     match own {
         Ok(list) => {
             for s in list {
-                out.extend(playable(&app, &q.source, s).await);
+                out.extend(playable(&app, &q.source, s, q.webm == 1).await);
             }
         }
         Err(e) => problem = Some(e),
@@ -205,7 +208,7 @@ pub async fn streams(State(app): State<App>, Query(q): Query<StreamQuery>) -> Re
     for (s, list) in foreign {
         for mut x in list {
             x.label = format!("{}: {}", s.name, x.label);
-            out.extend(playable(&app, &s.id, x).await);
+            out.extend(playable(&app, &s.id, x, q.webm == 1).await);
         }
     }
     if out.is_empty() {

@@ -48,8 +48,8 @@ RF.nav = function (route) {
       return RF.tabBar.appendChild(RF.link('a.tab', tab[0], {}, [RF.icon(tab[3]), RF.el('span', null, tab[1])]));
     });
   }
-  /* The page that asks who is watching hides both bars, so it need not wait for the glass. */
-  if (!RF.glazed && route.name !== 'profiles') {
+  /* The pages that ask something hide both bars, so they need not wait for the glass. */
+  if (!RF.glazed && route.name !== 'profiles' && route.name !== 'start') {
     RF.glazed = true;
     RF.glass.start(bar, [bar.firstChild, RF.backButton, RF.searchForm, RF.gear], RF.tabBar);
   }

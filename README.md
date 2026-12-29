@@ -87,7 +87,7 @@ Add folders from your PC, or connect the sources you use yourself. Everything en
 
 ### 💻 Windows 10 and 11
 
-The newest version is **1.2 (beta)**. It is fresh, so [tell me](https://github.com/T4fs/rustflix/issues/new) if something does not work.
+The newest version is **1.3**, the first stable one. If something does not work, [tell me](https://github.com/T4fs/rustflix/issues/new).
 
 1. Download **[Rustflix.exe](https://github.com/T4fs/rustflix/releases/latest/download/Rustflix.exe)** and double-click it. That is all: nothing gets installed, and Rustflix opens in a window of its own.
 2. The app is new and carries no paid certificate, so Windows may stop it. Then choose **More info** and **Run anyway**.
@@ -152,7 +152,7 @@ Copy `rustflix.env.example` to `rustflix.env` and change it there. Keep the data
 
 | Minute | Do this | And then |
 |---|---|---|
-| **1** | Start Rustflix | It welcomes you with three ways to go on |
+| **1** | Start Rustflix | It asks what you are into, anime or movies, and connects sources that fit from the [public list](https://t4fs.github.io/rustflix/#connections). Or skip that and set it up yourself |
 | **2** | **Add your videos**: tap your way to a folder | Your films and series show up |
 | **3** | **Watch on another screen**: scan the code with a tablet or phone | The same page, in the same network |
 | **4** | On an iPad or iPhone, tap Share, then **Add to Home Screen** | A full-screen icon, like an app |
@@ -352,13 +352,13 @@ request and its files are deleted.
 |---|---|
 | **Server** | One Rust program with Axum. The database (SQLite) is built in |
 | **Video** | FFmpeg, with x264 or the encoder of your NVIDIA, Intel or AMD graphics, whichever is fastest |
-| **Pages** | 182 KB of hand-written ES5. No framework, and everything comes from your own PC or phone |
+| **Pages** | 191 KB of hand-written ES5. No framework, and everything comes from your own PC or phone |
 | **Windows app** | The same server in a window of WebView2, the part of Edge that comes with Windows ([src/desktop](src/desktop)) |
 | **Android app** | The same server as a program inside a small Java app, with FFmpeg under the LGPL ([android](android)) |
 | **Firefox and Zen** | [hls.js](https://github.com/video-dev/hls.js) plays HLS there. Browsers that can do it themselves, like Safari on the iPad, never load it |
 | **Glass** | [06-glass.js](web/src/js/06-glass.js), the optics of [liquid-rust](https://github.com/al1h3n/liquid-rust) translated to WebGL 1 |
 | **Suggestions and filters** | A memory of the titles your sources have ([titles.rs](src/titles.rs)), filled while you use Rustflix ([learn.rs](src/learn.rs)), and a small formula for taste ([suggest.rs](src/suggest.rs)) |
-| **Tests** | 143, from single rules up to connecting, browsing, playing and converting. GitHub also tries both apps, on Windows and on two virtual phones |
+| **Tests** | 144, from single rules up to connecting, browsing, playing and converting. GitHub also tries both apps, on Windows and on two virtual phones |
 
 <details>
 <summary><b>Work on it yourself</b></summary>

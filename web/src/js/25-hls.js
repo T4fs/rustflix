@@ -141,3 +141,6 @@ RF.hls = (function () {
 
   return { own: own, helped: helped, load: load, play: play };
 }());
+
+/* WebM as most free films have it. A device that knows it needs no conversion; Safari on older ones does not. */
+RF.webm = function () { return document.createElement('video').canPlayType('video/webm; codecs="vp9, opus"') === 'probably' ? 1 : ''; };

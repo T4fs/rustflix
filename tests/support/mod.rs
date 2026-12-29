@@ -384,6 +384,7 @@ async fn mock_site() -> (String, Log) {
             vec![0x47_u8; 200_000].into_response()
         }))
         .route("/list.m3u", get(|| async { "#EXTM3U\n#EXTINF:-1 group-title=\"News\",Channel One\n/cdn/master.m3u8\n" }))
+        .route("/anime.m3u", get(|| async { "#EXTM3U\n#EXTINF:-1 group-title=\"Free\",One\n/films/one.webm\n#EXTINF:-1 group-title=\"Free\",Two\n/films/two.mp4\n" }))
         .route("/files.m3u", get(|| async { "#EXTM3U\n#EXTINF:-1,File\n/norange/a.mp4\n" }))
         .route("/norange/a.mp4", get(|| async { (0..1000_u32).map(|i| (i % 256) as u8).collect::<Vec<u8>>() }))
         .layer(axum::middleware::from_fn(move |uri: Uri, req: axum::extract::Request, next: axum::middleware::Next| {
